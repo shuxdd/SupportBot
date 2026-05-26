@@ -1,0 +1,115 @@
+<!-- 作者：小红书@人间清醒的李某人 -->
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Customer Service Console</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <aside class="hero-panel">
+        <nav class="view-nav">
+          <a class="view-link active" href="/query">Query 页面</a>
+          <a class="view-link" href="/chat">聊天页面</a>
+        </nav>
+        <p class="eyebrow">Customer Service Agent</p>
+        <h1>面向客服查询的主控面板</h1>
+        <p class="hero-copy">
+          输入自然语言问题，可选上传图片，并直接查看模型回答、工具调用结果和语音播报。
+        </p>
+        <div class="hero-card">
+          <span>示例问题</span>
+          <button class="prompt-chip" data-prompt="请帮我查询客户 C0003 最近一次订单信息。">
+            请帮我查询客户 C0003 最近一次订单信息。
+          </button>
+          <button class="prompt-chip" data-prompt="我是王强，客户编号 C0003，手机号 13700003333，请查一下我的存储卡退款进度。">
+            我是王强，客户编号 C0003，手机号 13700003333，请查一下我的存储卡退款进度。
+          </button>
+          <button class="prompt-chip" data-prompt="请结合上传图片，帮我看一下这个订单是否包含有问题的商品。">
+            请结合上传图片，帮我看一下这个订单是否包含有问题的商品。
+          </button>
+        </div>
+      </aside>
+
+      <main class="workspace-panel">
+        <div id="userBar" class="user-bar hidden">
+          <span id="userBarInfo"></span>
+          <button id="logoutBtn" type="button" class="ghost-btn">退出登录</button>
+        </div>
+        <section class="query-card">
+          <div class="section-heading">
+            <div>
+              <p class="section-kicker">Query Builder</p>
+              <h2>发起查询</h2>
+            </div>
+            <span id="statusBadge" class="status-badge">空闲</span>
+          </div>
+
+          <form id="queryForm" class="query-form">
+            <label class="field">
+              <span>问题内容</span>
+              <textarea
+                id="queryInput"
+                name="query"
+                rows="6"
+                placeholder="例如：请帮我查询患者 P0001 的病例信息"
+                required
+              ></textarea>
+            </label>
+
+            <div class="control-grid">
+              <label class="field">
+                <span>上传图片</span>
+                <input id="imageInput" type="file" accept="image/*" />
+              </label>
+
+              <div class="toggle-group">
+                <label class="field compact-field">
+                  <span>声音选择</span>
+                  <select id="speechVoiceSelect" class="select-input">
+                    <option value="none">无</option>
+                    <option value="longanyang">龙安洋 · 阳光大男孩</option>
+                    <option value="longanhuan">龙安欢 · 欢脱元气女</option>
+                    <option value="longxiaochun_v3">龙小淳 · 知性积极女</option>
+                    <option value="longxiaoxia_v3">龙小夏 · 沉稳权威女</option>
+                    <option value="longyumi_v3">YUMI · 正经青年女</option>
+                    <option value="longanwen_v3">龙安温 · 优雅知性女</option>
+                    <option value="longanli_v3">龙安莉 · 利落从容女</option>
+                    <option value="longanyun_v3">龙安昀 · 居家暖男</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <div id="imagePreview" class="image-preview is-empty">
+              <span>未选择图片</span>
+            </div>
+
+            <div class="action-row">
+              <button id="submitButton" type="submit" class="primary-btn">开始查询</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="results-grid">
+          <article class="result-card answer-card">
+            <div class="section-heading">
+              <div>
+                <p class="section-kicker">Answer</p>
+                <h2>回答结果</h2>
+              </div>
+            </div>
+            <pre id="answerOutput" class="result-block placeholder">提交问题后，这里会显示回答内容。</pre>
+            <p id="audioVoiceMeta" class="audio-meta hidden"></p>
+            <audio id="audioPlayer" class="audio-player hidden" controls></audio>
+          </article>
+        </section>
+      </main>
+    </div>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

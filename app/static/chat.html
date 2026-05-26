@@ -1,0 +1,110 @@
+<!-- 作者：小红书@人间清醒的李某人 -->
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Customer Service Chat</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <aside class="hero-panel">
+        <nav class="view-nav">
+          <a class="view-link" href="/query">Query 页面</a>
+          <a class="view-link active" href="/chat">聊天页面</a>
+        </nav>
+        <p class="eyebrow">Customer Service Agent</p>
+        <h1>客服连续对话页面</h1>
+        <p class="hero-copy">
+          适合连续追问。页面会保留最近几轮对话，并在发送时附带上下文，形成连续交互体验。
+        </p>
+        <div class="hero-card">
+          <span>建议玩法</span>
+          <button class="prompt-chip" data-prompt="我是 C0001 张伟，手机号 13800001111，请先帮我查一下最近的订单情况。">
+            我是 C0001 张伟，手机号 13800001111，请先帮我查一下最近的订单情况。
+          </button>
+          <button class="prompt-chip" data-prompt="那我的 AirPods 发到哪里了？">
+            那我的 AirPods 发到哪里了？
+          </button>
+          <button class="prompt-chip" data-prompt="顺便问一下，退货退款政策是怎样的？">
+            顺便问一下，退货退款政策是怎样的？
+          </button>
+        </div>
+      </aside>
+
+      <main class="workspace-panel">
+        <div id="userBar" class="user-bar hidden">
+          <span id="userBarInfo"></span>
+          <button id="logoutBtn" type="button" class="ghost-btn">退出登录</button>
+        </div>
+        <section class="chat-card">
+          <div class="section-heading">
+            <div>
+              <p class="section-kicker">Chat Session</p>
+              <h2>连续对话</h2>
+            </div>
+            <div class="chat-toolbar">
+              <span id="chatStatusBadge" class="status-badge">空闲</span>
+              <button id="clearChatButton" type="button" class="ghost-btn">清空会话</button>
+            </div>
+          </div>
+
+          <div id="chatTimeline" class="chat-timeline">
+            <div class="empty-chat-state">
+              <h3>还没有消息</h3>
+              <p>先输入一句话，页面会按聊天形式展示用户消息和助手回复。</p>
+            </div>
+          </div>
+
+          <form id="chatForm" class="chat-form">
+            <div class="chat-options">
+              <div class="speech-controls">
+                <label class="field compact-field voice-field">
+                  <span>声音选择</span>
+                  <select id="chatSpeechVoiceSelect" class="select-input">
+                    <option value="none">无</option>
+                    <option value="longanyang">龙安洋 · 阳光大男孩</option>
+                    <option value="longanhuan">龙安欢 · 欢脱元气女</option>
+                    <option value="longxiaochun_v3">龙小淳 · 知性积极女</option>
+                    <option value="longxiaoxia_v3">龙小夏 · 沉稳权威女</option>
+                    <option value="longyumi_v3">YUMI · 正经青年女</option>
+                    <option value="longanwen_v3">龙安温 · 优雅知性女</option>
+                    <option value="longanli_v3">龙安莉 · 利落从容女</option>
+                    <option value="longanyun_v3">龙安昀 · 居家暖男</option>
+                  </select>
+                </label>
+              </div>
+              <label class="field compact-field upload-field">
+                <span>本轮图片</span>
+                <input id="chatImageInput" type="file" accept="image/*" />
+              </label>
+            </div>
+
+            <label class="field">
+              <span>输入消息</span>
+              <textarea
+                id="chatInput"
+                rows="4"
+                placeholder="输入你的问题，例如：继续展开说说用药风险"
+                required
+              ></textarea>
+            </label>
+
+            <div id="chatImagePreview" class="image-preview is-empty compact-preview">
+              <span>本轮未选择图片</span>
+            </div>
+
+            <div class="action-row dual-actions">
+              <p class="helper-text">发送时会自动附带最近几轮上下文。</p>
+              <button id="sendChatButton" type="submit" class="primary-btn">发送消息</button>
+            </div>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <script src="/static/chat.js"></script>
+  </body>
+</html>

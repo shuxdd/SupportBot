@@ -1,0 +1,13 @@
+# 作者：小红书@人间清醒的李某人
+
+fastapi
+uvicorn
+sqlalchemy
+pydantic
+numpy
+mcp
+openai
+dashscope
+faiss-cpu
+packaging
+wsproto

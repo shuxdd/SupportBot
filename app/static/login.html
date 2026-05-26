@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>登录 - Customer Service Console</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f0f2f5;
+    }
+    .login-page {
+      width: 400px;
+      max-width: 90vw;
+    }
+    .login-card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 40px 36px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+    }
+    .login-card h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 600;
+      color: #1a1a2e;
+    }
+    .login-card p.eyebrow {
+      margin: 0 0 24px;
+      font-size: 13px;
+      color: #888;
+      letter-spacing: 0.3px;
+    }
+    .login-error {
+      background: #fff0f0;
+      border: 1px solid #ffd4d4;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #d32f2f;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .login-error.visible {
+      display: block;
+    }
+    .login-form .field {
+      margin-bottom: 16px;
+    }
+    .login-form label span {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 4px;
+      color: #444;
+    }
+    .login-form input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      box-sizing: border-box;
+      transition: border-color 0.2s;
+    }
+    .login-form input:focus {
+      border-color: #4f6ef7;
+    }
+    .login-form .primary-btn {
+      width: 100%;
+      padding: 11px;
+      font-size: 15px;
+      margin-top: 8px;
+    }
+    .login-hint {
+      margin-top: 16px;
+      font-size: 12px;
+      color: #999;
+      line-height: 1.6;
+    }
+    .login-hint code {
+      background: #f5f5f5;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-page">
+    <div class="login-card">
+      <p class="eyebrow">Customer Service Agent</p>
+      <h1>登录客服系统</h1>
+
+      <div id="loginError" class="login-error"></div>
+
+      <form id="loginForm" class="login-form" autocomplete="on">
+        <div class="field">
+          <label for="customerCodeInput">客户编号</label>
+          <input
+            id="customerCodeInput"
+            type="text"
+            placeholder="例如：C0001"
+            required
+            autocomplete="username"
+          />
+        </div>
+        <div class="field">
+          <label for="passwordInput">密码</label>
+          <input
+            id="passwordInput"
+            type="password"
+            placeholder="默认密码为注册手机号"
+            required
+            autocomplete="current-password"
+          />
+        </div>
+        <button id="loginButton" type="submit" class="primary-btn">登 录</button>
+      </form>
+
+      <div class="login-hint">
+        <strong>演示账号：</strong><br />
+        C0001 张伟 &nbsp; 密码 <code>13800001111</code><br />
+        C0003 王强 &nbsp; 密码 <code>13700003333</code>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const loginForm = document.getElementById("loginForm");
+    const customerCodeInput = document.getElementById("customerCodeInput");
+    const passwordInput = document.getElementById("passwordInput");
+    const loginButton = document.getElementById("loginButton");
+    const loginError = document.getElementById("loginError");
+
+    const API_BASE = "/api";
+
+    function showError(msg) {
+      loginError.textContent = msg;
+      loginError.classList.add("visible");
+    }
+
+    function hideError() {
+      loginError.classList.remove("visible");
+      loginError.textContent = "";
+    }
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideError();
+
+      const customerCode = customerCodeInput.value.trim();
+      const password = passwordInput.value.trim();
+      if (!customerCode || !password) {
+        showError("请输入客户编号和密码");
+        return;
+      }
+
+      loginButton.disabled = true;
+      loginButton.textContent = "登录中…";
+
+      try {
+        const res = await fetch(`${API_BASE}/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ customer_code: customerCode, password }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          showError(data.detail || "登录失败");
+          loginButton.disabled = false;
+          loginButton.textContent = "登 录";
+          return;
+        }
+
+        localStorage.setItem("token", data.access_token);
+        localStorage.setItem("customer_id", String(data.customer_id));
+        localStorage.setItem("customer_code", data.customer_code);
+        localStorage.setItem("full_name", data.full_name);
+
+        const redirect = new URLSearchParams(window.location.search).get("redirect") || "/query";
+        window.location.href = redirect;
+      } catch (err) {
+        showError("网络错误，请稍后重试");
+        loginButton.disabled = false;
+        loginButton.textContent = "登 录";
+      }
+    });
+  </script>
+</body>
+</html>
