@@ -28,13 +28,14 @@ const AUTH = {
   }
 })();
 
+// ── DOM refs ───────────────────────────────────────────
+
 const chatForm = document.getElementById("chatForm");
 const chatInput = document.getElementById("chatInput");
 const chatImageInput = document.getElementById("chatImageInput");
 const chatImagePreview = document.getElementById("chatImagePreview");
 const chatSpeechVoiceSelect = document.getElementById("chatSpeechVoiceSelect");
 const sendChatButton = document.getElementById("sendChatButton");
-const clearChatButton = document.getElementById("clearChatButton");
 const chatStatusBadge = document.getElementById("chatStatusBadge");
 const chatTimeline = document.getElementById("chatTimeline");
 const userBar = document.getElementById("userBar");
@@ -46,26 +47,30 @@ const memorySidebar = document.getElementById("memorySidebar");
 const memoryOverlay = document.getElementById("memoryOverlay");
 const memoryContent = document.getElementById("memoryContent");
 
+// ── State ──────────────────────────────────────────────
+
 const chatState = {
   messages: [],
+  imageFile: null,
 };
 
 const VOICE_LABELS = {
-  longanyang: "龙安洋 · 阳光大男孩",
-  longanhuan: "龙安欢 · 欢脱元气女",
-  longxiaochun_v3: "龙小淳 · 知性积极女",
-  longxiaoxia_v3: "龙小夏 · 沉稳权威女",
-  longyumi_v3: "YUMI · 正经青年女",
-  longanwen_v3: "龙安温 · 优雅知性女",
-  longanli_v3: "龙安莉 · 利落从容女",
-  longanyun_v3: "龙安昀 · 居家暖男",
+  longanyang: "龙安洋",
+  longanhuan: "龙安欢",
+  longxiaochun_v3: "龙小淳",
+  longxiaoxia_v3: "龙小夏",
+  longyumi_v3: "YUMI",
+  longanwen_v3: "龙安温",
+  longanli_v3: "龙安莉",
+  longanyun_v3: "龙安昀",
 };
+
+// ── Helpers ────────────────────────────────────────────
 
 function showUserBar() {
   if (!AUTH.isLoggedIn()) return;
   const info = AUTH.getCustomerInfo();
-  userBarInfo.innerHTML =
-    `<span class="user-bar-info">[ ${info.full_name}（${info.customer_code}）]</span>`;
+  userBarInfo.textContent = `${info.full_name}（${info.customer_code}）`;
   userBar.classList.remove("hidden");
 }
 
@@ -76,6 +81,25 @@ function isSpeechEnabled() {
 function setChatStatus(text, variant = "") {
   chatStatusBadge.textContent = text;
   chatStatusBadge.className = `status-badge${variant ? ` ${variant}` : ""}`;
+}
+
+function escapeHtml(text) {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function formatTime(isoString) {
+  if (!isoString) return "";
+  const d = new Date(isoString);
+  const now = new Date();
+  const isToday = d.toDateString() === now.toDateString();
+  const time = d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+  if (isToday) return time;
+  return d.toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" }) + " " + time;
 }
 
 function fileToBase64(file) {
@@ -91,96 +115,163 @@ function fileToBase64(file) {
   });
 }
 
-function renderPreview(container, file, emptyText) {
+// ── Image preview ──────────────────────────────────────
+
+function updateImagePreview() {
+  const file = chatState.imageFile;
   if (!file) {
-    container.classList.add("is-empty");
-    container.innerHTML = `<span>${emptyText}</span>`;
+    chatImagePreview.classList.add("hidden");
+    chatImagePreview.innerHTML = "";
     return;
   }
-
-  const previewUrl = URL.createObjectURL(file);
-  container.classList.remove("is-empty");
-  container.innerHTML = `<img src="${previewUrl}" alt="预览图片" />`;
+  const url = URL.createObjectURL(file);
+  chatImagePreview.classList.remove("hidden");
+  chatImagePreview.innerHTML = `
+    <img src="${url}" alt="预览" />
+    <button type="button" class="remove-preview" title="移除">✕</button>
+  `;
+  chatImagePreview.querySelector(".remove-preview").addEventListener("click", () => {
+    chatState.imageFile = null;
+    chatImageInput.value = "";
+    updateImagePreview();
+  });
 }
 
-function escapeHtml(text) {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
+// ── Render chat ────────────────────────────────────────
 
 function renderChat() {
   if (chatState.messages.length === 0) {
     chatTimeline.innerHTML = `
       <div class="empty-chat-state">
-        <h3>还没有消息</h3>
+        <div class="empty-icon">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <h3>有什么可以帮您？</h3>
         <p>输入问题，Agent 会实时展示思考过程和最终回答。</p>
+        <div class="prompt-chips">
+          <button class="prompt-chip" data-prompt="帮我查一下我最近的订单">查最近订单</button>
+          <button class="prompt-chip" data-prompt="我的售后工单处理得怎么样了？">查看工单</button>
+          <button class="prompt-chip" data-prompt="退货退款政策是怎样的？">退货政策</button>
+        </div>
       </div>
     `;
+    bindPromptChips();
     return;
   }
 
   chatTimeline.innerHTML = chatState.messages
     .map((message) => {
-      const toolsBlock = message.toolOutputs
-        ? `<details class="message-meta"><summary>工具调用详情 (${message.toolOutputs.length} 次)</summary><pre>${escapeHtml(
-            JSON.stringify(message.toolOutputs, null, 2)
-          )}</pre></details>`
+      const isUser = message.role === "user";
+
+      // Avatar
+      const avatar = isUser
+        ? `<span class="message-avatar">你</span>`
+        : `<span class="message-avatar">AI</span>`;
+
+      // Time
+      const time = message.created_at
+        ? `<span class="message-time">${formatTime(message.created_at)}</span>`
         : "";
 
-      const streamBlock = message.streamLog && message.streamLog.length > 0
-        ? `<div class="stream-log-inline">${message.streamLog.map((entry) => {
+      // Content
+      let contentHtml;
+      if (message.streaming) {
+        contentHtml = `<p class="streaming-placeholder"><span class="streaming-dots">Agent 正在处理</span></p>`;
+      } else {
+        contentHtml = `<p>${escapeHtml(message.content).replaceAll("\n", "<br />")}</p>`;
+      }
+
+      // Image
+      const imageHtml = message.imageUrl
+        ? `<img class="message-image" src="${message.imageUrl}" alt="消息图片" />`
+        : "";
+
+      // Audio
+      const audioHtml = message.audioUrl
+        ? `<p class="audio-meta">声音：${escapeHtml(message.voiceLabel || "默认")}</p>
+           <audio controls class="message-audio" src="${message.audioUrl}"></audio>`
+        : "";
+
+      // Stream log
+      const streamHtml = message.streamLog && message.streamLog.length > 0
+        ? `<div class="stream-log-inline">${message.streamLog.map((e) => {
             let icon = "●";
-            switch (entry.type) {
-              case "status": icon = "◌"; break;
-              case "tool_call": icon = "→"; break;
-              case "tool_result": icon = "✓"; break;
-              case "handoff": icon = "▲"; break;
-            }
-            return `<span class="stream-entry-inline stream-${entry.type}"><span class="stream-icon">${icon}</span>${escapeHtml(entry.text)}</span>`;
+            if (e.type === "status") icon = "◌";
+            else if (e.type === "tool_call") icon = "→";
+            else if (e.type === "tool_result") icon = "✓";
+            else if (e.type === "handoff") icon = "▲";
+            return `<span class="stream-entry-inline stream-${e.type}"><span class="stream-icon">${icon}</span>${escapeHtml(e.text)}</span>`;
           }).join("")}</div>`
         : "";
 
-      const imageBlock = message.imageUrl
-        ? `<img class="message-image" src="${message.imageUrl}" alt="消息图片" />`
+      // Tool outputs
+      const toolsHtml = message.toolOutputs && message.toolOutputs.length > 0
+        ? `<details class="tool-steps">
+            <summary>工具调用（${message.toolOutputs.length} 步）</summary>
+            <div class="tool-step-list">
+              ${message.toolOutputs.map((t) => {
+                const args = Object.keys(t.arguments || {}).length > 0
+                  ? JSON.stringify(t.arguments)
+                  : "";
+                const ok = t.result && !t.result.error;
+                return `<div class="tool-step">
+                  <span class="tool-step-icon">⚡</span>
+                  <span class="tool-step-name">${escapeHtml(t.tool_name)}</span>
+                  ${args ? `<span class="tool-step-args">${escapeHtml(args)}</span>` : ""}
+                  <span class="tool-step-badge ${ok ? "ok" : "err"}">${ok ? "成功" : "失败"}</span>
+                </div>`;
+              }).join("")}
+            </div>
+          </details>`
         : "";
-      const audioBlock = message.audioUrl
-        ? `<p class="audio-meta">当前声音：${escapeHtml(message.voiceLabel || message.voiceCode || "默认音色")}</p><audio controls class="message-audio" src="${message.audioUrl}"></audio>`
-        : "";
-
-      const contentText = message.streaming
-        ? `<p class="streaming-placeholder"><span class="streaming-dots">Agent 正在处理</span></p>`
-        : `<p>${escapeHtml(message.content).replaceAll("\n", "<br />")}</p>`;
 
       return `
-        <article class="message-bubble ${message.role === "user" ? "user-bubble" : "assistant-bubble"}">
-          <header>
-            <span>${message.role === "user" ? "你" : "助手"}</span>
-          </header>
-          ${contentText}
-          ${streamBlock}
-          ${imageBlock}
-          ${audioBlock}
-          ${toolsBlock}
+        <article class="message-bubble ${isUser ? "user-bubble" : "assistant-bubble"}">
+          <div class="message-header">
+            ${avatar}
+            ${time}
+          </div>
+          <div class="message-content">
+            ${contentHtml}
+            ${imageHtml}
+            ${audioHtml}
+          </div>
+          ${streamHtml}
+          ${toolsHtml}
         </article>
       `;
     })
     .join("");
 
   chatTimeline.scrollTop = chatTimeline.scrollHeight;
+  bindPromptChips();
 }
+
+function bindPromptChips() {
+  document.querySelectorAll(".prompt-chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      chatInput.value = btn.dataset.prompt || "";
+      chatInput.focus();
+      autoResizeInput();
+    });
+  });
+}
+
+// ── Input auto-resize ──────────────────────────────────
+
+function autoResizeInput() {
+  chatInput.style.height = "auto";
+  chatInput.style.height = Math.min(chatInput.scrollHeight, 150) + "px";
+}
+
+// ── Context builder ────────────────────────────────────
 
 function buildContextualQuery(nextMessage) {
   const recentMessages = chatState.messages.slice(-6);
-  if (recentMessages.length === 0) {
-    return nextMessage;
-  }
+  if (recentMessages.length === 0) return nextMessage;
 
   const transcript = recentMessages
-    .map((message) => `${message.role === "user" ? "用户" : "助手"}：${message.content}`)
+    .map((m) => `${m.role === "user" ? "用户" : "助手"}：${m.content}`)
     .join("\n");
 
   return `以下是最近对话上下文，请结合上下文回答最后一个问题。\n\n${transcript}\n用户：${nextMessage}`;
@@ -189,14 +280,11 @@ function buildContextualQuery(nextMessage) {
 function getAuthHeaders() {
   const headers = { "Content-Type": "application/json" };
   const token = AUTH.getToken();
-  if (token) {
-    headers["Authorization"] = "Bearer " + token;
-  }
+  if (token) headers["Authorization"] = "Bearer " + token;
   return headers;
 }
 
 async function buildPayload() {
-  const file = chatImageInput.files[0];
   const payload = {
     query: buildContextualQuery(chatInput.value.trim()),
     images: [],
@@ -206,37 +294,18 @@ async function buildPayload() {
     speech_format: "mp3",
   };
 
-  if (file) {
-    const imageBase64 = await fileToBase64(file);
+  if (chatState.imageFile) {
+    const imageBase64 = await fileToBase64(chatState.imageFile);
     payload.images.push({
       image_base64: imageBase64,
-      mime_type: file.type || "image/png",
+      mime_type: chatState.imageFile.type || "image/png",
     });
   }
 
   return payload;
 }
 
-function addUserMessage(content, file) {
-  chatState.messages.push({
-    role: "user",
-    content,
-    imageUrl: file ? URL.createObjectURL(file) : "",
-  });
-  renderChat();
-}
-
-function addAssistantMessage(data) {
-  chatState.messages.push({
-    role: "assistant",
-    content: data.answer || "接口未返回 answer。",
-    toolOutputs: data.tool_outputs && data.tool_outputs.length > 0 ? data.tool_outputs : null,
-    audioUrl: data.speech_download_url || "",
-    voiceCode: data.speech_voice || chatSpeechVoiceSelect.value,
-    voiceLabel: VOICE_LABELS[data.speech_voice || chatSpeechVoiceSelect.value] || (data.speech_voice || chatSpeechVoiceSelect.value),
-  });
-  renderChat();
-}
+// ── Submit ─────────────────────────────────────────────
 
 async function onSubmit(event) {
   event.preventDefault();
@@ -247,11 +316,17 @@ async function onSubmit(event) {
     return;
   }
 
-  const imageFile = chatImageInput.files[0];
-  addUserMessage(text, imageFile);
+  // Add user message
+  chatState.messages.push({
+    role: "user",
+    content: text,
+    imageUrl: chatState.imageFile ? URL.createObjectURL(chatState.imageFile) : "",
+    created_at: new Date().toISOString(),
+  });
+  renderChat();
   sendChatButton.disabled = true;
 
-  // Add a placeholder assistant message for streaming
+  // Add placeholder assistant message
   const streamMsgId = chatState.messages.length;
   chatState.messages.push({
     role: "assistant",
@@ -262,6 +337,7 @@ async function onSubmit(event) {
     voiceCode: "",
     voiceLabel: "",
     streaming: true,
+    created_at: "",
   });
   renderChat();
   setChatStatus("回复中", "loading");
@@ -289,14 +365,13 @@ async function onSubmit(event) {
 
         switch (data.type) {
           case "status": {
-            const stage = data.stage;
             const labels = {
               classifying: "正在分类意图...",
               planning: "正在规划工具链...",
               finalizing: "正在生成最终回答...",
               executing: "正在执行...",
             };
-            const label = labels[stage] || stage;
+            const label = labels[data.stage] || data.stage;
             setChatStatus(label, "loading");
             chatState.messages[streamMsgId].streamLog.push({ type: "status", text: label });
             renderChat();
@@ -345,7 +420,7 @@ async function onSubmit(event) {
       };
     });
 
-    // Update the streaming message with final data
+    // Update with final data
     const msg = chatState.messages[streamMsgId];
     msg.content = result.answer || "接口未返回 answer。";
     msg.streaming = false;
@@ -353,11 +428,14 @@ async function onSubmit(event) {
     msg.audioUrl = result.speech_download_url || "";
     msg.voiceCode = result.speech_voice || chatSpeechVoiceSelect.value;
     msg.voiceLabel = VOICE_LABELS[result.speech_voice || chatSpeechVoiceSelect.value] || "";
+    msg.created_at = new Date().toISOString();
     renderChat();
 
     chatInput.value = "";
+    autoResizeInput();
+    chatState.imageFile = null;
     chatImageInput.value = "";
-    renderPreview(chatImagePreview, null, "本轮未选择图片");
+    updateImagePreview();
     setChatStatus("已完成", "success");
   } catch (error) {
     const message = error instanceof Error ? error.message : "请求失败";
@@ -365,6 +443,7 @@ async function onSubmit(event) {
     if (msg) {
       msg.content = `请求失败：${message}`;
       msg.streaming = false;
+      msg.created_at = new Date().toISOString();
     }
     renderChat();
     setChatStatus("请求失败", "error");
@@ -373,30 +452,28 @@ async function onSubmit(event) {
   }
 }
 
-function clearChat() {
-  chatState.messages = [];
-  chatInput.value = "";
-  chatImageInput.value = "";
-  renderPreview(chatImagePreview, null, "本轮未选择图片");
-  renderChat();
-  setChatStatus("空闲");
-}
+// ── Event listeners ────────────────────────────────────
 
 chatForm.addEventListener("submit", onSubmit);
+
 chatImageInput.addEventListener("change", (event) => {
-  renderPreview(chatImagePreview, event.target.files[0], "本轮未选择图片");
+  chatState.imageFile = event.target.files[0] || null;
+  updateImagePreview();
 });
-clearChatButton.addEventListener("click", clearChat);
+
+chatInput.addEventListener("input", autoResizeInput);
+
+chatInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    chatForm.requestSubmit();
+  }
+});
+
 logoutBtn.addEventListener("click", () => AUTH.logout());
 
-document.querySelectorAll(".prompt-chip").forEach((button) => {
-  button.addEventListener("click", () => {
-    chatInput.value = button.dataset.prompt || "";
-    chatInput.focus();
-  });
-});
+// ── Memory sidebar ─────────────────────────────────────
 
-// ── Memory sidebar ────────────────────────────────────────
 const API_BASE = "/api";
 
 async function fetchJSON(url) {
@@ -411,7 +488,6 @@ async function fetchJSON(url) {
 function renderMemoryContent(data) {
   const parts = [];
 
-  // 用户画像
   if (data.profile) {
     const p = data.profile;
     parts.push(`<details class="memory-section" open>
@@ -429,7 +505,6 @@ function renderMemoryContent(data) {
     </details>`);
   }
 
-  // 偏好设置
   if (data.preferences) {
     const p = data.preferences;
     const items = [];
@@ -445,7 +520,6 @@ function renderMemoryContent(data) {
     </details>`);
   }
 
-  // 关键事件
   if (data.events && data.events.length > 0) {
     const eventsHtml = data.events.map(e => `
       <div class="memory-event">
@@ -465,7 +539,6 @@ function renderMemoryContent(data) {
     </details>`);
   }
 
-  // 对话历史
   if (data.conversations && data.conversations.length > 0) {
     const convHtml = data.conversations.map(c => `
       <div class="memory-conv">
@@ -531,6 +604,8 @@ memoryToggleBtn.addEventListener("click", openMemorySidebar);
 memoryCloseBtn.addEventListener("click", closeMemorySidebar);
 memoryOverlay.addEventListener("click", closeMemorySidebar);
 
+// ── Load conversation history ──────────────────────────
+
 async function loadConversationHistory() {
   if (!AUTH.isLoggedIn()) return;
 
@@ -554,12 +629,15 @@ async function loadConversationHistory() {
       voiceLabel: "",
       streamLog: [],
       streaming: false,
+      created_at: m.created_at || "",
     }));
     renderChat();
   } catch (err) {
     console.error("加载对话历史失败:", err);
   }
 }
+
+// ── Init ───────────────────────────────────────────────
 
 showUserBar();
 loadConversationHistory();
