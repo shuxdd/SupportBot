@@ -20,6 +20,7 @@ class ConversationMemoryCreate(BaseModel):
     role: str
     content: str
     multimodal_payload: Optional[str] = None
+    conversation_id: Optional[int] = None
 
 
 class ConversationMemoryRead(BaseModel):

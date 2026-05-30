@@ -27,6 +27,14 @@ from app.schemas.policy_document import (
     PolicyDocumentSearchResponse,
     PolicyDocumentSearchItem,
 )
+from app.schemas.conversation import (
+    ConversationCreate,
+    ConversationRead,
+    ConversationListResponse,
+    ConversationDetailResponse,
+    ConversationMessageRead,
+    ConversationUpdateTitle,
+)
 from app.schemas.memory import (
     BusinessMemoryExtractRequest,
     BusinessMemoryExtractResponse,
@@ -52,6 +60,7 @@ from app.services import (
     customer_service,
     ticket_service,
     conversation_memory_service,
+    conversation_service,
 )
 from app.services.auth_service import get_current_customer
 
@@ -292,6 +301,149 @@ def get_conversation_history(
     }
 
 
+@router.get(
+    "/conversations",
+    tags=["Conversations"],
+    summary="获取当前用户的会话列表",
+)
+def list_conversations(
+    db: Session = Depends(get_db),
+    current_customer: Optional[Customer] = Depends(get_current_customer),
+):
+    if current_customer is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="未登录",
+        )
+    conversations = conversation_service.list_conversations(db, current_customer.id)
+    return {"conversations": conversations}
+
+
+@router.post(
+    "/conversations",
+    tags=["Conversations"],
+    summary="创建新会话",
+)
+def create_conversation(
+    payload: ConversationCreate,
+    db: Session = Depends(get_db),
+    current_customer: Optional[Customer] = Depends(get_current_customer),
+):
+    if current_customer is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="未登录",
+        )
+    conversation = conversation_service.create_conversation(
+        db, current_customer.id, payload
+    )
+    return {
+        "id": conversation.id,
+        "title": conversation.title,
+        "created_at": conversation.created_at.isoformat(),
+        "updated_at": conversation.updated_at.isoformat(),
+    }
+
+
+@router.get(
+    "/conversations/{conversation_id}/messages",
+    tags=["Conversations"],
+    summary="获取会话的消息列表",
+)
+def get_conversation_messages(
+    conversation_id: int,
+    db: Session = Depends(get_db),
+    current_customer: Optional[Customer] = Depends(get_current_customer),
+):
+    if current_customer is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="未登录",
+        )
+    conversation = conversation_service.get_conversation(
+        db, conversation_id, current_customer.id
+    )
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="会话不存在")
+
+    memories = conversation_service.get_conversation_messages(db, conversation_id)
+    messages = []
+    for m in memories:
+        image_url = None
+        if m.multimodal_payload:
+            try:
+                payload = json.loads(m.multimodal_payload)
+                images = payload.get("images", [])
+                if images and images[0].get("image_url"):
+                    image_url = images[0]["image_url"]
+            except (json.JSONDecodeError, IndexError, KeyError):
+                pass
+        messages.append({
+            "role": m.role,
+            "content": m.content,
+            "image_url": image_url,
+            "created_at": m.created_at.isoformat() if m.created_at else None,
+        })
+    return {
+        "conversation": {
+            "id": conversation.id,
+            "title": conversation.title,
+            "created_at": conversation.created_at.isoformat(),
+            "updated_at": conversation.updated_at.isoformat(),
+        },
+        "messages": messages,
+    }
+
+
+@router.patch(
+    "/conversations/{conversation_id}",
+    tags=["Conversations"],
+    summary="更新会话标题",
+)
+def update_conversation_title(
+    conversation_id: int,
+    payload: ConversationUpdateTitle,
+    db: Session = Depends(get_db),
+    current_customer: Optional[Customer] = Depends(get_current_customer),
+):
+    if current_customer is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="未登录",
+        )
+    conversation = conversation_service.get_conversation(
+        db, conversation_id, current_customer.id
+    )
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    conversation_service.update_conversation_title(db, conversation, payload)
+    return {"status": "ok"}
+
+
+@router.delete(
+    "/conversations/{conversation_id}",
+    tags=["Conversations"],
+    summary="删除会话",
+)
+def delete_conversation(
+    conversation_id: int,
+    db: Session = Depends(get_db),
+    current_customer: Optional[Customer] = Depends(get_current_customer),
+):
+    if current_customer is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="未登录",
+        )
+    conversation = conversation_service.get_conversation(
+        db, conversation_id, current_customer.id
+    )
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    conversation_service.delete_conversation(db, conversation)
+    return None
+
+
 @router.post(
     "/agent/query",
     response_model=AgentQueryResponse,
@@ -430,6 +582,7 @@ async def agent_query_ws(websocket: WebSocket):
         images = data.get("images", [])
         debug_planner = data.get("debug_planner", False)
         token = data.get("token", "") or ""
+        conversation_id = data.get("conversation_id")
 
         pre_resolved = None
         if token:
@@ -507,6 +660,7 @@ async def agent_query_ws(websocket: WebSocket):
                     session_id=memory_session_id,
                     role="user",
                     content=query,
+                    conversation_id=conversation_id,
                 ),
             )
             conversation_memory_service.create_conversation_memory(
@@ -516,8 +670,11 @@ async def agent_query_ws(websocket: WebSocket):
                     session_id=memory_session_id,
                     role="assistant",
                     content=result["answer"],
+                    conversation_id=conversation_id,
                 ),
             )
+            if conversation_id:
+                conversation_service.touch_conversation(db, conversation_id)
 
     except WebSocketDisconnect:
         logger.info("WebSocket disconnected")
