@@ -101,6 +101,25 @@ function escapeHtml(text) {
     .replaceAll("'", "&#39;");
 }
 
+// Configure marked for safe rendering
+if (typeof marked !== "undefined") {
+  marked.setOptions({
+    breaks: true,
+    gfm: true,
+  });
+}
+
+function renderMarkdown(text) {
+  if (typeof marked !== "undefined" && marked.parse) {
+    try {
+      return marked.parse(text);
+    } catch (e) {
+      return escapeHtml(text).replaceAll("\n", "<br />");
+    }
+  }
+  return escapeHtml(text).replaceAll("\n", "<br />");
+}
+
 function formatTime(isoString) {
   if (!isoString) return "";
   const d = new Date(isoString);
@@ -228,8 +247,10 @@ function renderChat() {
       let contentHtml;
       if (message.streaming) {
         contentHtml = `<p class="streaming-placeholder"><span class="streaming-dots">Agent 正在处理</span></p>`;
-      } else {
+      } else if (isUser) {
         contentHtml = `<p>${escapeHtml(message.content).replaceAll("\n", "<br />")}</p>`;
+      } else {
+        contentHtml = renderMarkdown(message.content);
       }
 
       // Image
@@ -335,9 +356,9 @@ function getAuthHeaders() {
   return headers;
 }
 
-async function buildPayload() {
+async function buildPayload(message) {
   const payload = {
-    query: buildContextualQuery(chatInput.value.trim()),
+    query: buildContextualQuery(message),
     images: [],
     debug_planner: false,
     enable_speech: isSpeechEnabled(),
@@ -375,6 +396,14 @@ async function onSubmit(event) {
     created_at: new Date().toISOString(),
   });
   renderChat();
+  
+  // Clear input immediately after sending (before building payload)
+  chatInput.value = "";
+  autoResizeInput();
+  chatState.imageFile = null;
+  chatImageInput.value = "";
+  updateImagePreview();
+  
   sendChatButton.disabled = true;
 
   // Add placeholder assistant message
@@ -394,7 +423,7 @@ async function onSubmit(event) {
   setChatStatus("回复中", "loading");
 
   try {
-    const payload = await buildPayload();
+    const payload = await buildPayload(text);
     const token = AUTH.getToken();
     const wsUrl = `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/api/agent/query/ws`;
 
@@ -490,12 +519,6 @@ async function onSubmit(event) {
     msg.voiceLabel = VOICE_LABELS[result.speech_voice || chatSpeechVoiceSelect.value] || "";
     msg.created_at = new Date().toISOString();
     renderChat();
-
-    chatInput.value = "";
-    autoResizeInput();
-    chatState.imageFile = null;
-    chatImageInput.value = "";
-    updateImagePreview();
     setChatStatus("已完成", "success");
   } catch (error) {
     const message = error instanceof Error ? error.message : "请求失败";
