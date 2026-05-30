@@ -409,6 +409,7 @@ async function onSubmit(event) {
           debug_planner: payload.debug_planner,
           token: token || "",
           conversation_id: convState.currentConvId,
+          original_message: text,
         }));
       };
 

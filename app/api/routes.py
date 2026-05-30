@@ -583,6 +583,7 @@ async def agent_query_ws(websocket: WebSocket):
         debug_planner = data.get("debug_planner", False)
         token = data.get("token", "") or ""
         conversation_id = data.get("conversation_id")
+        original_message = data.get("original_message") or query
 
         pre_resolved = None
         if token:
@@ -659,7 +660,7 @@ async def agent_query_ws(websocket: WebSocket):
                     customer_id=customer.id,
                     session_id=memory_session_id,
                     role="user",
-                    content=query,
+                    content=original_message,
                     conversation_id=conversation_id,
                 ),
             )
@@ -676,7 +677,7 @@ async def agent_query_ws(websocket: WebSocket):
             if conversation_id:
                 conversation_service.touch_conversation(db, conversation_id)
             if conversation_id:
-                conversation_service.update_title_if_first_message(db, conversation_id, query)
+                conversation_service.update_title_if_first_message(db, conversation_id, original_message)
                 try:
                     updated_conv = conversation_service.get_conversation(db, conversation_id, customer.id)
                     if updated_conv:
