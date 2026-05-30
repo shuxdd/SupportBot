@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime
+import json
 import logging
+import re
 from typing import Optional
 
 from sqlalchemy import delete, select
@@ -67,6 +69,87 @@ STYLE_KEYWORDS = {
     "通俗": "通俗解释",
     "专业": "专业表达",
 }
+
+
+EXTRACTION_PROMPT = """你是客户记忆分析系统。分析以下客服对话，提取关键信息。
+
+对话内容：
+{conversation_text}
+
+请以 JSON 格式输出（不要输出其他内容）：
+{{
+  "events": [
+    {{
+      "title": "事件标题（简短，10字以内）",
+      "summary": "事件摘要（50字以内）",
+      "event_type": "order|ticket|inquiry|complaint|preference"
+    }}
+  ],
+  "user_profile": {{
+    "topics": "用户关注的主题，用顿号分隔",
+    "communication_style": "用户的沟通风格描述（如：简洁直接、详细专业等）",
+    "summary": "一句话用户画像摘要（30字以内）"
+  }}
+}}
+
+要求：
+- events：提取所有有价值的信息点（订单、物流、售后、投诉、偏好等），不要遗漏
+- 无明显事件时 events 为空数组
+- user_profile 始终填写
+- 只输出 JSON，不要输出任何其他文字"""
+
+
+def _llm_extract_memory(conversation_texts: list[str]) -> Optional[dict]:
+    """调用 LLM 从对话文本中提取事件和用户画像。失败时返回 None。"""
+    if not conversation_texts:
+        return None
+    try:
+        from app.llm.qwen_client import QwenClient
+
+        client = QwenClient()
+        conversation_text = "\n".join(
+            f"[{i+1}] {text}" for i, text in enumerate(conversation_texts) if text.strip()
+        )
+        if not conversation_text.strip():
+            return None
+
+        prompt = EXTRACTION_PROMPT.format(conversation_text=conversation_text)
+        result = client.complete(
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.1,
+        )
+        content = result.get("content", "")
+        if not content:
+            return None
+
+        # 尝试直接解析
+        try:
+            return json.loads(content)
+        except json.JSONDecodeError:
+            pass
+
+        # 尝试从 markdown 代码块中提取 JSON
+        json_match = re.search(r"```(?:json)?\s*\n?(.*?)\n?\s*```", content, re.DOTALL)
+        if json_match:
+            try:
+                return json.loads(json_match.group(1))
+            except json.JSONDecodeError:
+                pass
+
+        # 尝试找到第一个 { 和最后一个 } 之间的内容
+        first_brace = content.find("{")
+        last_brace = content.rfind("}")
+        if first_brace != -1 and last_brace > first_brace:
+            try:
+                return json.loads(content[first_brace : last_brace + 1])
+            except json.JSONDecodeError:
+                pass
+
+        logger.warning("Failed to parse LLM extraction result: %s", content[:200])
+        return None
+    except Exception as exc:
+        logger.error("LLM extraction failed: %s", exc, exc_info=True)
+        return None
 
 
 def get_customer(db: Session, customer_id: Optional[int], customer_code: Optional[str]) -> Optional[Customer]:
@@ -145,8 +228,15 @@ def refresh_conversation_memory(
     customer: Customer,
     conversation_texts: list[str],
 ) -> tuple[list[MemoryEvent], UserProfile]:
-    events = _rebuild_conversation_memory_events(db, customer, conversation_texts)
-    profile = _upsert_user_profile(db, customer, conversation_texts)
+    # 一次性调用 LLM 提取事件和画像
+    extracted = _llm_extract_memory(conversation_texts)
+    if extracted:
+        logger.info("LLM extraction succeeded for customer_id=%s", customer.id)
+    else:
+        logger.info("LLM extraction failed or unavailable, falling back to keyword matching for customer_id=%s", customer.id)
+
+    events = _rebuild_conversation_memory_events(db, customer, conversation_texts, extracted)
+    profile = _upsert_user_profile(db, customer, conversation_texts, extracted.get("user_profile") if extracted else None)
     db.commit()
     logger.info(
         "Conversation memory extracted for customer_id=%s customer_code=%s event_count=%s conversation_count=%s",
@@ -311,6 +401,7 @@ def _rebuild_conversation_memory_events(
     db: Session,
     customer: Customer,
     conversation_texts: list[str],
+    extracted: Optional[dict] = None,
 ) -> list[MemoryEvent]:
     db.execute(
         delete(MemoryEvent).where(
@@ -320,23 +411,42 @@ def _rebuild_conversation_memory_events(
     )
 
     events: list[MemoryEvent] = []
-    for index, text in enumerate(conversation_texts, start=1):
-        if not text.strip():
-            continue
-        matched_keywords = [keyword for keyword in SERVICE_KEYWORDS if keyword in text]
-        if not matched_keywords:
-            continue
-        events.append(
-            MemoryEvent(
-                customer_id=customer.id,
-                event_type="conversation_service_hint",
-                event_time=datetime.utcnow(),
-                title=f"对话提及：{'、'.join(matched_keywords[:3])}",
-                summary=text[:300],
-                source_type="conversation",
-                source_id=f"conversation-{index}",
+
+    if extracted and extracted.get("events"):
+        # LLM 提炼结果
+        for i, event_data in enumerate(extracted["events"]):
+            if not event_data.get("title"):
+                continue
+            events.append(
+                MemoryEvent(
+                    customer_id=customer.id,
+                    event_type=event_data.get("event_type", "conversation_hint"),
+                    event_time=datetime.utcnow(),
+                    title=event_data["title"][:255],
+                    summary=(event_data.get("summary") or "")[:500],
+                    source_type="conversation",
+                    source_id=f"conversation-{i}",
+                )
             )
-        )
+    else:
+        # fallback: 关键词匹配
+        for index, text in enumerate(conversation_texts, start=1):
+            if not text.strip():
+                continue
+            matched_keywords = [keyword for keyword in SERVICE_KEYWORDS if keyword in text]
+            if not matched_keywords:
+                continue
+            events.append(
+                MemoryEvent(
+                    customer_id=customer.id,
+                    event_type="conversation_service_hint",
+                    event_time=datetime.utcnow(),
+                    title=f"对话提及：{'、'.join(matched_keywords[:3])}",
+                    summary=text[:300],
+                    source_type="conversation",
+                    source_id=f"conversation-{index}",
+                )
+            )
 
     for event in events:
         db.add(event)
@@ -348,17 +458,38 @@ def _upsert_user_profile(
     db: Session,
     customer: Customer,
     conversation_texts: list[str],
+    llm_profile: Optional[dict] = None,
 ) -> UserProfile:
     profile = get_user_profile(db, customer.id)
     if profile is None:
         profile = UserProfile(customer_id=customer.id)
 
     preference = _get_memory_preference(db, customer.id)
-    conversation_blob = "\n".join(conversation_texts)
-    topics = _extract_topics(customer, preference, conversation_blob)
-    communication_style = _extract_communication_style(preference, conversation_blob)
+
+    if llm_profile:
+        # LLM 提炼结果
+        topics = llm_profile.get("topics", "")
+        if preference and preference.focus_topics:
+            existing_topics = _split_items(preference.focus_topics)
+            new_topics = _split_items(topics)
+            merged = existing_topics + [t for t in new_topics if t not in existing_topics]
+            topics = "、".join(merged[:6])
+        communication_style = llm_profile.get("communication_style", "稳健、清晰")
+        profile_summary = llm_profile.get("summary", "")
+        if not profile_summary:
+            profile_summary = _build_profile_summary(customer, topics, "")
+    else:
+        # fallback: 关键词匹配
+        conversation_blob = "\n".join(conversation_texts)
+        topics = _extract_topics(customer, preference, conversation_blob)
+        communication_style = _extract_communication_style(preference, conversation_blob)
+        profile_summary = _build_profile_summary(customer, topics, "")
+
     stable_preferences = _build_stable_preferences(preference, communication_style)
-    profile.profile_summary = _build_profile_summary(customer, topics, stable_preferences)
+    if not llm_profile or not profile_summary:
+        profile_summary = _build_profile_summary(customer, topics, stable_preferences)
+
+    profile.profile_summary = profile_summary
     profile.communication_style = communication_style
     profile.preferred_topics = topics
     profile.stable_preferences = stable_preferences
