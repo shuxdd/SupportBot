@@ -2,6 +2,7 @@ from sqlalchemy import inspect, text
 
 from app.db.base import Base
 from app.db.models import (
+    Conversation,
     ConversationMemory,
     Customer,
     MemoryEvent,
@@ -27,6 +28,12 @@ def _ensure_columns() -> None:
         if "multimodal_payload" not in conv_columns:
             connection.execute(
                 text("ALTER TABLE conversation_memories ADD COLUMN multimodal_payload TEXT")
+            )
+
+        # conversation_memories.conversation_id
+        if "conversation_id" not in conv_columns:
+            connection.execute(
+                text("ALTER TABLE conversation_memories ADD COLUMN conversation_id INTEGER REFERENCES conversations(id)")
             )
 
         # customers.password_hash

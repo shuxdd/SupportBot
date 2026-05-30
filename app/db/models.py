@@ -41,6 +41,9 @@ class Customer(Base):
     memory_events: Mapped[list["MemoryEvent"]] = relationship(
         back_populates="customer", cascade="all, delete-orphan"
     )
+    conversations: Mapped[list["Conversation"]] = relationship(
+        back_populates="customer", cascade="all, delete-orphan"
+    )
     conversation_memories: Mapped[list["ConversationMemory"]] = relationship(
         back_populates="customer", cascade="all, delete-orphan"
     )
@@ -177,11 +180,33 @@ class PolicyDocument(Base):
     )
 
 
+class Conversation(Base):
+    __tablename__ = "conversations"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"), index=True)
+    title: Mapped[str] = mapped_column(String(200), default="新会话")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    customer: Mapped["Customer"] = relationship(back_populates="conversations")
+    conversation_memories: Mapped[list["ConversationMemory"]] = relationship(
+        back_populates="conversation", cascade="all, delete-orphan"
+    )
+
+
 class ConversationMemory(Base):
     __tablename__ = "conversation_memories"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"), index=True)
+    conversation_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("conversations.id"), nullable=True, index=True
+    )
     session_id: Mapped[str] = mapped_column(String(128), index=True)
     role: Mapped[str] = mapped_column(String(32))
     content: Mapped[str] = mapped_column(Text)
@@ -194,3 +219,6 @@ class ConversationMemory(Base):
     )
 
     customer: Mapped["Customer"] = relationship(back_populates="conversation_memories")
+    conversation: Mapped[Optional["Conversation"]] = relationship(
+        back_populates="conversation_memories"
+    )
