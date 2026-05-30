@@ -54,6 +54,15 @@ const chatState = {
   imageFile: null,
 };
 
+const convState = {
+  currentConvId: null,
+  conversations: [],
+};
+
+const sidebar = document.getElementById("sidebar");
+const convList = document.getElementById("convList");
+const newConvBtn = document.getElementById("newConvBtn");
+
 const VOICE_LABELS = {
   longanyang: "龙安洋",
   longanhuan: "龙安欢",
@@ -113,6 +122,48 @@ function fileToBase64(file) {
     reader.onerror = () => reject(new Error("图片读取失败"));
     reader.readAsDataURL(file);
   });
+}
+
+const API_BASE = "/api";
+
+// ── Conversation API ─────────────────────────────────
+
+async function fetchConversations() {
+  const res = await fetch(`${API_BASE}/conversations`, {
+    headers: getAuthHeaders(),
+  });
+  if (res.status === 401) { AUTH.logout(); return []; }
+  if (!res.ok) return [];
+  const data = await res.json();
+  return data.conversations || [];
+}
+
+async function createConversation() {
+  const res = await fetch(`${API_BASE}/conversations`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ title: "新会话" }),
+  });
+  if (res.status === 401) { AUTH.logout(); return null; }
+  if (!res.ok) return null;
+  return res.json();
+}
+
+async function fetchConversationMessages(convId) {
+  const res = await fetch(`${API_BASE}/conversations/${convId}/messages`, {
+    headers: getAuthHeaders(),
+  });
+  if (res.status === 401) { AUTH.logout(); return null; }
+  if (!res.ok) return null;
+  return res.json();
+}
+
+async function deleteConversation(convId) {
+  const res = await fetch(`${API_BASE}/conversations/${convId}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(),
+  });
+  return res.ok;
 }
 
 // ── Image preview ──────────────────────────────────────
@@ -357,6 +408,7 @@ async function onSubmit(event) {
           images: payload.images,
           debug_planner: payload.debug_planner,
           token: token || "",
+          conversation_id: convState.currentConvId,
         }));
       };
 
@@ -473,8 +525,6 @@ chatInput.addEventListener("keydown", (event) => {
 logoutBtn.addEventListener("click", () => AUTH.logout());
 
 // ── Memory sidebar ─────────────────────────────────────
-
-const API_BASE = "/api";
 
 async function fetchJSON(url) {
   const res = await fetch(url, { headers: getAuthHeaders() });
@@ -604,40 +654,136 @@ memoryToggleBtn.addEventListener("click", openMemorySidebar);
 memoryCloseBtn.addEventListener("click", closeMemorySidebar);
 memoryOverlay.addEventListener("click", closeMemorySidebar);
 
-// ── Load conversation history ──────────────────────────
+// ── Conversation list rendering ─────────────────────────
 
-async function loadConversationHistory() {
-  if (!AUTH.isLoggedIn()) return;
+function renderConversationList() {
+  if (convState.conversations.length === 0) {
+    convList.innerHTML = '<div class="conv-empty">暂无会话</div>';
+    return;
+  }
 
-  try {
-    const res = await fetch(`${API_BASE}/conversations/history?limit=30`, {
-      headers: getAuthHeaders(),
+  convList.innerHTML = convState.conversations
+    .map((conv) => `
+      <div class="conv-item ${conv.id === convState.currentConvId ? "active" : ""}"
+           data-conv-id="${conv.id}">
+        <span class="conv-item-title">${escapeHtml(conv.title)}</span>
+        <button class="conv-item-delete" data-conv-id="${conv.id}" title="删除会话">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    `)
+    .join("");
+
+  convList.querySelectorAll(".conv-item").forEach((item) => {
+    item.addEventListener("click", (e) => {
+      if (e.target.closest(".conv-item-delete")) return;
+      const convId = parseInt(item.dataset.convId);
+      switchConversation(convId);
     });
-    if (res.status === 401) { AUTH.logout(); return; }
-    if (!res.ok) return;
+  });
 
-    const data = await res.json();
-    if (!data.messages || data.messages.length === 0) return;
+  convList.querySelectorAll(".conv-item-delete").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const convId = parseInt(btn.dataset.convId);
+      handleDeleteConversation(convId);
+    });
+  });
+}
 
-    chatState.messages = data.messages.map((m) => ({
-      role: m.role,
-      content: m.content || "",
-      imageUrl: m.image_url || "",
-      toolOutputs: null,
-      audioUrl: "",
-      voiceCode: "",
-      voiceLabel: "",
-      streamLog: [],
-      streaming: false,
-      created_at: m.created_at || "",
-    }));
-    renderChat();
-  } catch (err) {
-    console.error("加载对话历史失败:", err);
+async function switchConversation(convId) {
+  if (convId === convState.currentConvId) return;
+
+  convState.currentConvId = convId;
+  renderConversationList();
+
+  const data = await fetchConversationMessages(convId);
+  if (!data) return;
+
+  chatState.messages = data.messages.map((m) => ({
+    role: m.role,
+    content: m.content || "",
+    imageUrl: m.image_url || "",
+    toolOutputs: null,
+    audioUrl: "",
+    voiceCode: "",
+    voiceLabel: "",
+    streamLog: [],
+    streaming: false,
+    created_at: m.created_at || "",
+  }));
+  renderChat();
+}
+
+async function handleNewConversation() {
+  const conv = await createConversation();
+  if (!conv) return;
+
+  convState.currentConvId = conv.id;
+  convState.conversations.unshift({
+    id: conv.id,
+    title: conv.title,
+    created_at: conv.created_at,
+    updated_at: conv.updated_at,
+    message_count: 0,
+  });
+  renderConversationList();
+
+  chatState.messages = [];
+  renderChat();
+  chatInput.focus();
+}
+
+async function handleDeleteConversation(convId) {
+  if (!confirm("确定删除这个会话吗？")) return;
+
+  const ok = await deleteConversation(convId);
+  if (!ok) return;
+
+  convState.conversations = convState.conversations.filter((c) => c.id !== convId);
+  renderConversationList();
+
+  if (convId === convState.currentConvId) {
+    if (convState.conversations.length > 0) {
+      switchConversation(convState.conversations[0].id);
+    } else {
+      handleNewConversation();
+    }
   }
 }
 
 // ── Init ───────────────────────────────────────────────
 
-showUserBar();
-loadConversationHistory();
+async function initApp() {
+  showUserBar();
+
+  const conversations = await fetchConversations();
+  convState.conversations = conversations;
+
+  if (conversations.length > 0) {
+    convState.currentConvId = conversations[0].id;
+    const data = await fetchConversationMessages(conversations[0].id);
+    if (data && data.messages.length > 0) {
+      chatState.messages = data.messages.map((m) => ({
+        role: m.role,
+        content: m.content || "",
+        imageUrl: m.image_url || "",
+        toolOutputs: null,
+        audioUrl: "",
+        voiceCode: "",
+        voiceLabel: "",
+        streamLog: [],
+        streaming: false,
+        created_at: m.created_at || "",
+      }));
+    }
+  } else {
+    await handleNewConversation();
+  }
+
+  renderConversationList();
+  renderChat();
+}
+
+newConvBtn.addEventListener("click", handleNewConversation);
+initApp();
