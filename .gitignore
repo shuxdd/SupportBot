@@ -68,3 +68,6 @@ Thumbs.db
 
 # MCP server files
 mcp_server.py
+
+# Claude Code
+.claude/
