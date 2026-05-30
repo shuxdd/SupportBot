@@ -675,6 +675,17 @@ async def agent_query_ws(websocket: WebSocket):
             )
             if conversation_id:
                 conversation_service.touch_conversation(db, conversation_id)
+            if conversation_id:
+                conversation_service.update_title_if_first_message(db, conversation_id, query)
+                try:
+                    updated_conv = conversation_service.get_conversation(db, conversation_id, customer.id)
+                    if updated_conv:
+                        await websocket.send_json({
+                            "type": "conversation_title",
+                            "title": updated_conv.title,
+                        })
+                except Exception:
+                    pass
 
     except WebSocketDisconnect:
         logger.info("WebSocket disconnected")

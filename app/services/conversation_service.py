@@ -91,3 +91,15 @@ def touch_conversation(db: Session, conversation_id: int) -> None:
     if conversation:
         conversation.updated_at = func.now()
         db.commit()
+
+
+def update_title_if_first_message(
+    db: Session, conversation_id: int, message: str
+) -> None:
+    """Update conversation title with first 20 chars of the first user message."""
+    stmt = select(Conversation).where(Conversation.id == conversation_id)
+    conversation = db.scalar(stmt)
+    if conversation and conversation.title == "新会话":
+        title = message[:20] + ("..." if len(message) > 20 else "")
+        conversation.title = title
+        db.commit()

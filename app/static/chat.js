@@ -455,6 +455,13 @@ async function onSubmit(event) {
             chatState.messages[streamMsgId].streaming = false;
             renderChat();
             break;
+          case "conversation_title":
+            const conv = convState.conversations.find((c) => c.id === convState.currentConvId);
+            if (conv) {
+              conv.title = data.title;
+              renderConversationList();
+            }
+            break;
           case "complete":
             lastResult = data;
             break;
