@@ -28,7 +28,7 @@ class AgentConfig:
 
 SYSTEM_PROMPT = """
 你是电商客服智能辅助 Agent。
-你可以调用内部工具完成身份验证、订单查询、售后工单调取和物流追踪。
+你可以调用内部工具完成身份验证、订单查询、订单创建、售后工单调取和物流追踪。
 涉及客户隐私数据时，优先完成身份验证。
 回答必须基于工具结果，不要编造订单、物流或工单信息。
 当用户要求"最近一次""最新"订单时，使用 get_customer_orders，并传入 limit=1。
@@ -58,7 +58,7 @@ PLANNER_PROMPT = """
 3. Self-Consistency：你会被多次采样，输出要稳定、可执行、短。
 
 同时判断用户意图，从以下选项中选择一个：
-- order: 查询订单、物流、商品信息
+- order: 查询订单、物流、商品信息、创建新订单
 - ticket: 查询售后工单、投诉、维修进度
 - policy: 查询退货退款政策、保修政策、配送政策等规则
 - general: 综合查询，或无法明确归类的常规客服咨询
@@ -558,6 +558,9 @@ class QwenMCPAgent:
             "get_customer_orders": (
                 lambda **kwargs: mcp_tool_service.get_customer_orders(self.db, **kwargs)
             ),
+            "create_order": (
+                lambda **kwargs: mcp_tool_service.create_order(self.db, **kwargs)
+            ),
             "get_customer_tickets": (
                 lambda **kwargs: mcp_tool_service.get_customer_tickets(self.db, **kwargs)
             ),
@@ -623,6 +626,26 @@ class QwenMCPAgent:
                                 "description": "返回记录条数。查最近一次时传 1。",
                             },
                         },
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "create_order",
+                    "description": "为客户创建新订单。需要商品名称，可选数量、金额、收货地址和备注。订单编号自动生成。",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "customer_id": {"type": "integer", "description": "客户ID"},
+                            "customer_code": {"type": "string", "description": "客户编号"},
+                            "product_name": {"type": "string", "description": "商品名称"},
+                            "quantity": {"type": "integer", "description": "购买数量，默认1"},
+                            "total_amount": {"type": "number", "description": "订单总金额"},
+                            "shipping_address": {"type": "string", "description": "收货地址，不填则用客户默认地址"},
+                            "remark": {"type": "string", "description": "订单备注"},
+                        },
+                        "required": ["product_name"],
                     },
                 },
             },

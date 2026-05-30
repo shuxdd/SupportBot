@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import Customer, Order, Ticket
+from app.schemas.order import OrderCreate
 from app.schemas.ticket import TicketCreate
 from app.services import (
     customer_service,
@@ -210,6 +211,36 @@ def transfer_to_human(
         "ticket_code": ticket.ticket_code,
         "priority": ticket.priority,
         "message": "已为您转接人工客服，请稍候。",
+    }
+
+
+def create_order(
+    db: Session,
+    product_name: str,
+    customer_id: Optional[int] = None,
+    customer_code: Optional[str] = None,
+    quantity: int = 1,
+    total_amount: Optional[float] = None,
+    shipping_address: Optional[str] = None,
+    remark: Optional[str] = None,
+) -> dict:
+    customer = _resolve_customer(db, customer_id=customer_id, customer_code=customer_code)
+    if customer is None:
+        return {"success": False, "reason": "customer not found"}
+
+    order_code = f"ORD{datetime.utcnow().strftime('%Y%m%d%H%M%S')}{uuid4().hex[:4].upper()}"
+    order = order_service.create_order(db, OrderCreate(
+        customer_id=customer.id,
+        order_code=order_code,
+        product_name=product_name,
+        quantity=quantity,
+        total_amount=total_amount,
+        shipping_address=shipping_address or customer.address,
+        remark=remark,
+    ))
+    return {
+        "success": True,
+        "order": serialize_order(order),
     }
 
 
