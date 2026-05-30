@@ -345,6 +345,14 @@ def search_memory_events(
         if "vector" not in existing["retrieval_sources"]:
             existing["retrieval_sources"].append("vector")
 
+    # 时间衰减：30 天半衰期，旧事件分数逐渐降低
+    now = datetime.utcnow()
+    half_life_days = 30
+    for item in ranked.values():
+        days_old = max((now - item["event"].event_time).total_seconds() / 86400, 0)
+        decay = 1.0 / (1.0 + days_old / half_life_days)
+        item["retrieval_score"] *= decay
+
     results = sorted(
         ranked.values(),
         key=lambda item: (
