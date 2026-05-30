@@ -27,6 +27,7 @@ SUB_AGENT_CONFIGS: dict[str, AgentConfig] = {
             "get_customer_profile",
             "get_customer_orders",
             "create_order",
+            "update_order",
             "track_shipment",
             "search_knowledge_base",
             "transfer_to_human",

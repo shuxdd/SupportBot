@@ -244,6 +244,50 @@ def create_order(
     }
 
 
+def update_order(
+    db: Session,
+    order_code: str,
+    order_status: Optional[str] = None,
+    total_amount: Optional[float] = None,
+    product_name: Optional[str] = None,
+    quantity: Optional[int] = None,
+    shipping_address: Optional[str] = None,
+    shipping_company: Optional[str] = None,
+    tracking_number: Optional[str] = None,
+    remark: Optional[str] = None,
+) -> dict:
+    from sqlalchemy import select as sa_select
+    stmt = sa_select(Order).where(Order.order_code == order_code)
+    order = db.scalar(stmt)
+    if order is None:
+        return {"success": False, "reason": "order not found", "order_code": order_code}
+
+    fields = {}
+    if order_status is not None:
+        fields["order_status"] = order_status
+    if total_amount is not None:
+        fields["total_amount"] = total_amount
+    if product_name is not None:
+        fields["product_name"] = product_name
+    if quantity is not None:
+        fields["quantity"] = quantity
+    if shipping_address is not None:
+        fields["shipping_address"] = shipping_address
+    if shipping_company is not None:
+        fields["shipping_company"] = shipping_company
+    if tracking_number is not None:
+        fields["tracking_number"] = tracking_number
+    if remark is not None:
+        fields["remark"] = remark
+
+    if not fields:
+        return {"success": False, "reason": "no fields to update"}
+
+    from app.schemas.order import OrderUpdate
+    updated = order_service.update_order(db, order, OrderUpdate(**fields))
+    return {"success": True, "order": serialize_order(updated)}
+
+
 def verify_customer(
     db: Session,
     customer_code: str,

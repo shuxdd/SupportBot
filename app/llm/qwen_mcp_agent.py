@@ -28,7 +28,7 @@ class AgentConfig:
 
 SYSTEM_PROMPT = """
 你是电商客服智能辅助 Agent。
-你可以调用内部工具完成身份验证、订单查询、订单创建、售后工单调取和物流追踪。
+你可以调用内部工具完成身份验证、订单查询、订单创建、订单修改、售后工单调取和物流追踪。
 涉及客户隐私数据时，优先完成身份验证。
 回答必须基于工具结果，不要编造订单、物流或工单信息。
 当用户要求"最近一次""最新"订单时，使用 get_customer_orders，并传入 limit=1。
@@ -58,7 +58,7 @@ PLANNER_PROMPT = """
 3. Self-Consistency：你会被多次采样，输出要稳定、可执行、短。
 
 同时判断用户意图，从以下选项中选择一个：
-- order: 查询订单、物流、商品信息、创建新订单
+- order: 查询订单、物流、商品信息、创建新订单、修改订单
 - ticket: 查询售后工单、投诉、维修进度
 - policy: 查询退货退款政策、保修政策、配送政策等规则
 - general: 综合查询，或无法明确归类的常规客服咨询
@@ -565,6 +565,9 @@ class QwenMCPAgent:
             "create_order": (
                 lambda **kwargs: mcp_tool_service.create_order(self.db, **kwargs)
             ),
+            "update_order": (
+                lambda **kwargs: mcp_tool_service.update_order(self.db, **kwargs)
+            ),
             "get_customer_tickets": (
                 lambda **kwargs: mcp_tool_service.get_customer_tickets(self.db, **kwargs)
             ),
@@ -650,6 +653,28 @@ class QwenMCPAgent:
                             "remark": {"type": "string", "description": "订单备注"},
                         },
                         "required": ["product_name"],
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "update_order",
+                    "description": "更新订单信息。可通过订单编号修改订单状态、金额、物流信息等。只传需要修改的字段即可。",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "order_code": {"type": "string", "description": "订单编号（必填）"},
+                            "order_status": {"type": "string", "description": "订单状态，如 paid/shipped/delivered/refunding/cancelled"},
+                            "total_amount": {"type": "number", "description": "订单总金额"},
+                            "product_name": {"type": "string", "description": "商品名称"},
+                            "quantity": {"type": "integer", "description": "购买数量"},
+                            "shipping_address": {"type": "string", "description": "收货地址"},
+                            "shipping_company": {"type": "string", "description": "快递公司"},
+                            "tracking_number": {"type": "string", "description": "快递单号"},
+                            "remark": {"type": "string", "description": "订单备注"},
+                        },
+                        "required": ["order_code"],
                     },
                 },
             },
