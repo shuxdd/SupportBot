@@ -518,7 +518,7 @@ def agent_query(
             }
         )
 
-    customer = _resolve_customer_from_agent_result(db, payload.query, result)
+    customer = _resolve_customer_from_agent_result(db, payload.query, result) or pre_resolved_customer
     if customer is not None:
         memory_session_id = f"agent-{uuid4().hex}"
         conversation_memory_service.create_conversation_memory(
@@ -650,7 +650,7 @@ async def agent_query_ws(websocket: WebSocket):
             "handoff": result.get("handoff"),
         })
 
-        customer = _resolve_customer_from_agent_result(db, query, result)
+        customer = _resolve_customer_from_agent_result(db, query, result) or pre_resolved
         if customer is not None:
             memory_session_id = f"agent-{uuid4().hex}"
             conversation_memory_service.create_conversation_memory(
