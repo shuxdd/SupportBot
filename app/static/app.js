@@ -41,6 +41,8 @@ const audioPlayer = document.getElementById("audioPlayer");
 const userBar = document.getElementById("userBar");
 const userBarInfo = document.getElementById("userBarInfo");
 const logoutBtn = document.getElementById("logoutBtn");
+const streamLog = document.getElementById("streamLog");
+const streamLogEntries = document.getElementById("streamLogEntries");
 
 const VOICE_LABELS = {
   longanyang: "龙安洋 · 阳光大男孩",
@@ -131,6 +133,69 @@ function getAuthHeaders() {
   return headers;
 }
 
+function escapeHtml(text) {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function addStreamEntry(type, content) {
+  streamLog.classList.remove("hidden");
+  const entry = document.createElement("div");
+  entry.className = `stream-entry stream-${type}`;
+
+  let icon = "●";
+  let label = "";
+  switch (type) {
+    case "status":
+      icon = "◌";
+      label = content;
+      break;
+    case "tool_call":
+      icon = "→";
+      label = `调用工具: ${content}`;
+      break;
+    case "tool_result":
+      icon = "✓";
+      label = `工具完成: ${content}`;
+      break;
+    case "handoff":
+      icon = "▲";
+      label = `转接人工: ${content}`;
+      break;
+    case "error":
+      icon = "✕";
+      label = content;
+      break;
+  }
+
+  entry.innerHTML = `<span class="stream-icon">${icon}</span><span class="stream-text">${escapeHtml(label)}</span>`;
+  streamLogEntries.appendChild(entry);
+  entry.scrollIntoView({ behavior: "smooth", block: "end" });
+}
+
+function clearStreamLog() {
+  streamLogEntries.innerHTML = "";
+  streamLog.classList.add("hidden");
+}
+
+function renderToolOutputs(toolOutputs) {
+  const existing = document.getElementById("toolOutputsBlock");
+  if (existing) existing.remove();
+
+  const block = document.createElement("details");
+  block.id = "toolOutputsBlock";
+  block.className = "tool-outputs-block";
+  block.innerHTML = `
+    <summary>查看工具调用详情 (${toolOutputs.length} 次)</summary>
+    <pre>${escapeHtml(JSON.stringify(toolOutputs, null, 2))}</pre>
+  `;
+  answerOutput.parentNode.insertBefore(block, answerOutput.nextSibling);
+}
+
 async function submitQuery(event) {
   event.preventDefault();
 
@@ -140,8 +205,10 @@ async function submitQuery(event) {
   }
 
   submitButton.disabled = true;
-  setStatus("查询中", "loading");
-  setBlockContent(answerOutput, "正在调用 /api/agent/query ...");
+  clearStreamLog();
+  setStatus("正在连接", "loading");
+  setBlockContent(answerOutput, "等待 Agent 响应...");
+  document.getElementById("toolOutputsBlock")?.remove();
   audioVoiceMeta.classList.add("hidden");
   audioVoiceMeta.textContent = "";
   audioPlayer.classList.add("hidden");
@@ -149,36 +216,88 @@ async function submitQuery(event) {
 
   try {
     const payload = await buildPayload();
-    const response = await fetch("/api/agent/query", {
-      method: "POST",
-      headers: getAuthHeaders(),
-      body: JSON.stringify(payload),
+    const token = AUTH.getToken();
+    const wsUrl = `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/api/agent/query/ws`;
+
+    const result = await new Promise((resolve, reject) => {
+      const ws = new WebSocket(wsUrl);
+      let lastResult = null;
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({
+          query: payload.query,
+          images: payload.images,
+          debug_planner: payload.debug_planner,
+          token: token || "",
+        }));
+      };
+
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+
+        switch (data.type) {
+          case "status": {
+            const stage = data.stage;
+            const labels = {
+              classifying: "正在分类意图...",
+              planning: "正在规划工具链...",
+              finalizing: "正在生成最终回答...",
+            };
+            const label = labels[stage] || stage;
+            setStatus(label, "loading");
+            addStreamEntry("status", label);
+            break;
+          }
+          case "tool_call":
+            setStatus(`调用: ${data.tool_name}`, "loading");
+            addStreamEntry("tool_call", data.tool_name + "(" + JSON.stringify(data.arguments || {}) + ")");
+            break;
+          case "tool_result":
+            addStreamEntry("tool_result", data.tool_name);
+            break;
+          case "handoff":
+            addStreamEntry("handoff", `${data.ticket_code || ""} ${data.message || ""}`);
+            break;
+          case "complete":
+            lastResult = data;
+            break;
+          case "error":
+            reject(new Error(data.detail));
+            ws.close();
+            return;
+        }
+      };
+
+      ws.onerror = () => {
+        reject(new Error("WebSocket 连接失败"));
+      };
+
+      ws.onclose = () => {
+        if (lastResult) resolve(lastResult);
+        else reject(new Error("连接异常关闭"));
+      };
     });
 
-    const data = await response.json();
-    if (!response.ok) {
-      if (response.status === 401) {
-        AUTH.logout();
-        return;
-      }
-      throw new Error(data.detail || "请求失败");
-    }
+    setBlockContent(answerOutput, result.answer || "接口未返回 answer。");
 
-    setBlockContent(answerOutput, data.answer || "接口未返回 answer。");
-
-    if (data.speech_download_url) {
-      const voiceCode = data.speech_voice || speechVoiceSelect.value;
+    if (result.speech_download_url) {
+      const voiceCode = result.speech_voice || speechVoiceSelect.value;
       const voiceLabel = VOICE_LABELS[voiceCode] || voiceCode;
       audioVoiceMeta.textContent = `当前声音：${voiceLabel}`;
       audioVoiceMeta.classList.remove("hidden");
-      audioPlayer.src = data.speech_download_url;
+      audioPlayer.src = result.speech_download_url;
       audioPlayer.classList.remove("hidden");
+    }
+
+    if (result.tool_outputs && result.tool_outputs.length > 0) {
+      renderToolOutputs(result.tool_outputs);
     }
 
     setStatus("查询完成", "success");
   } catch (error) {
     const message = error instanceof Error ? error.message : "请求失败";
     setBlockContent(answerOutput, message);
+    addStreamEntry("error", message);
     setStatus("查询失败", "error");
   } finally {
     submitButton.disabled = false;

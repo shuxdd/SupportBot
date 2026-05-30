@@ -1,4 +1,4 @@
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from app.db.base import Base
 from app.db.models import (
@@ -16,32 +16,22 @@ from app.db.session import engine
 
 def init_db() -> None:
     Base.metadata.create_all(bind=engine)
-    _ensure_sqlite_columns()
+    _ensure_columns()
 
 
-def _ensure_sqlite_columns() -> None:
+def _ensure_columns() -> None:
+    inspector = inspect(engine)
     with engine.begin() as connection:
-        columns = connection.execute(
-            text("PRAGMA table_info(conversation_memories)")
-        ).fetchall()
-        column_names = {column[1] for column in columns}
-        if "multimodal_payload" not in column_names:
+        # conversation_memories.multimodal_payload
+        conv_columns = {col["name"] for col in inspector.get_columns("conversation_memories")}
+        if "multimodal_payload" not in conv_columns:
             connection.execute(
-                text(
-                    "ALTER TABLE conversation_memories "
-                    "ADD COLUMN multimodal_payload TEXT"
-                )
+                text("ALTER TABLE conversation_memories ADD COLUMN multimodal_payload TEXT")
             )
 
-    with engine.begin() as connection:
-        columns = connection.execute(
-            text("PRAGMA table_info(customers)")
-        ).fetchall()
-        column_names = {column[1] for column in columns}
-        if "password_hash" not in column_names:
+        # customers.password_hash
+        cust_columns = {col["name"] for col in inspector.get_columns("customers")}
+        if "password_hash" not in cust_columns:
             connection.execute(
-                text(
-                    "ALTER TABLE customers "
-                    "ADD COLUMN password_hash VARCHAR(128)"
-                )
+                text("ALTER TABLE customers ADD COLUMN password_hash VARCHAR(128)")
             )

@@ -188,18 +188,22 @@ def _resolve_customer_from_agent_result(
 
 
 def _build_memory_context(db: Session, customer, query: str) -> dict:
-    short_term_memories = conversation_memory_service.list_recent_conversation_memories(
-        db,
-        customer_id=customer.id,
-        limit=6,
-    )
-    user_profile = memory_service.get_user_profile(db, customer.id)
-    relevant_events = memory_service.get_relevant_memory_events(
-        db,
-        customer_id=customer.id,
-        query=query,
-        limit=5,
-    )
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        f_short = pool.submit(
+            conversation_memory_service.list_recent_conversation_memories,
+            db, customer_id=customer.id, limit=6,
+        )
+        f_profile = pool.submit(
+            memory_service.get_user_profile, db, customer.id,
+        )
+        f_events = pool.submit(
+            memory_service.get_relevant_memory_events,
+            db, customer_id=customer.id, query=query, limit=5,
+        )
+        short_term_memories = f_short.result()
+        user_profile = f_profile.result()
+        relevant_events = f_events.result()
+
     return {
         "customer_identity": {
             "customer_code": customer.customer_code,
@@ -236,6 +240,56 @@ def _build_memory_context(db: Session, customer, query: str) -> dict:
 @router.get("/health")
 def health_check() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@router.get(
+    "/conversations/history",
+    tags=["Conversations"],
+    summary="加载当前用户的对话历史",
+    description="从 JWT 解析用户身份，返回最近的对话记录（时间正序）。",
+)
+def get_conversation_history(
+    limit: int = Query(default=30, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_customer: Optional[Customer] = Depends(get_current_customer),
+):
+    if current_customer is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="未登录",
+        )
+
+    memories = conversation_memory_service.list_recent_conversation_memories(
+        db, customer_id=current_customer.id, limit=limit,
+    )
+
+    messages = []
+    for m in memories:
+        image_url = None
+        if m.multimodal_payload:
+            try:
+                payload = json.loads(m.multimodal_payload)
+                images = payload.get("images", [])
+                if images and images[0].get("image_url"):
+                    image_url = images[0]["image_url"]
+            except (json.JSONDecodeError, IndexError, KeyError):
+                pass
+
+        messages.append({
+            "session_id": m.session_id,
+            "role": m.role,
+            "content": m.content,
+            "image_url": image_url,
+            "created_at": m.created_at.isoformat() if m.created_at else None,
+        })
+
+    return {
+        "customer": {
+            "customer_code": current_customer.customer_code,
+            "full_name": current_customer.full_name,
+        },
+        "messages": messages,
+    }
 
 
 @router.post(
@@ -397,6 +451,11 @@ async def agent_query_ws(websocket: WebSocket):
         def progress_callback(event: dict) -> None:
             asyncio.run_coroutine_threadsafe(progress_queue.put(event), loop)
 
+        def stream_callback(token: str) -> None:
+            asyncio.run_coroutine_threadsafe(
+                progress_queue.put({"type": "answer_token", "token": token}), loop
+            )
+
         llm_client = QwenClient()
         orchestrator = AgentOrchestrator(db=db, llm_client=llm_client)
 
@@ -408,6 +467,7 @@ async def agent_query_ws(websocket: WebSocket):
                 memory_context=memory_context,
                 debug_planner=debug_planner,
                 progress_callback=progress_callback,
+                stream_callback=stream_callback,
             ),
         )
 

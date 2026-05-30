@@ -2,7 +2,7 @@
 
 import json
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, Generator, List, Optional
 
 from openai import OpenAI
 
@@ -86,3 +86,18 @@ class QwenClient:
             "content": message.content or "",
             "raw_response": response.model_dump(),
         }
+
+    def complete_stream(
+        self,
+        messages: List[Dict[str, Any]],
+        temperature: float = 0,
+    ) -> Generator[str, None, None]:
+        stream = self.client.chat.completions.create(
+            model=self.model,
+            messages=messages,
+            temperature=temperature,
+            stream=True,
+        )
+        for chunk in stream:
+            if chunk.choices and chunk.choices[0].delta.content:
+                yield chunk.choices[0].delta.content

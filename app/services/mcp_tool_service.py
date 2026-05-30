@@ -164,25 +164,6 @@ def track_shipment(
     }
 
 
-def check_refund_policy(db: Session) -> dict:
-    results = knowledge_base_service.search_documents(db, "退货退款政策", top_n=1)
-    if results:
-        doc = results[0]["document"]
-        return {"found": True, "policy": doc.content, "source": doc.title}
-    return {
-        "found": True,
-        "policy": (
-            "【退货退款政策】\n"
-            "1. 商品签收后 7 天内支持无理由退货（不影响二次销售）。\n"
-            "2. 质量问题可在签收后 15 天内申请免费退换货。\n"
-            "3. 已发货未签收的订单申请退款，需承担退件运费。\n"
-            "4. 虚拟商品、定制商品不支持无理由退货。\n"
-            "5. 退款将在商家确认后 1-3 个工作日内原路返回。\n"
-            "6. 如遇促销活动商品，退货政策以活动页面说明为准。"
-        ),
-    }
-
-
 def search_knowledge_base(
     db: Session,
     query: str,
@@ -196,29 +177,10 @@ def search_knowledge_base(
             "document_id": doc.id,
             "title": doc.title,
             "category": doc.category,
-            "snippet": doc.content[:200] + ("..." if len(doc.content) > 200 else ""),
+            "content": doc.content,
             "score": item["retrieval_score"],
         })
     return {"found": bool(items), "count": len(items), "results": items}
-
-
-def get_policy_detail(
-    db: Session,
-    document_id: int,
-) -> dict:
-    doc = knowledge_base_service.get_document(db, document_id)
-    if doc is None:
-        return {"found": False, "reason": "document not found"}
-    return {
-        "found": True,
-        "document": {
-            "id": doc.id,
-            "title": doc.title,
-            "content": doc.content,
-            "category": doc.category,
-            "tags": doc.tags,
-        },
-    }
 
 
 def transfer_to_human(

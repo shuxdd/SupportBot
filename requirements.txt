@@ -11,3 +11,4 @@ dashscope
 faiss-cpu
 packaging
 wsproto
+pip

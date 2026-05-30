@@ -11,25 +11,21 @@
   <body>
     <div class="page-shell">
       <aside class="hero-panel">
-        <nav class="view-nav">
-          <a class="view-link" href="/query">Query 页面</a>
-          <a class="view-link active" href="/chat">聊天页面</a>
-        </nav>
         <p class="eyebrow">Customer Service Agent</p>
-        <h1>客服连续对话页面</h1>
+        <h1>客服智能助手</h1>
         <p class="hero-copy">
-          适合连续追问。页面会保留最近几轮对话，并在发送时附带上下文，形成连续交互体验。
+          支持自然语言查询订单、售后工单、政策知识库，Agent 实时展示思考过程。
         </p>
         <div class="hero-card">
-          <span>建议玩法</span>
-          <button class="prompt-chip" data-prompt="我是 C0001 张伟，手机号 13800001111，请先帮我查一下最近的订单情况。">
-            我是 C0001 张伟，手机号 13800001111，请先帮我查一下最近的订单情况。
+          <span>快捷示例</span>
+          <button class="prompt-chip" data-prompt="帮我查一下我最近的订单">
+            帮我查一下我最近的订单
           </button>
-          <button class="prompt-chip" data-prompt="那我的 AirPods 发到哪里了？">
-            那我的 AirPods 发到哪里了？
+          <button class="prompt-chip" data-prompt="我的售后工单处理得怎么样了？">
+            我的售后工单处理得怎么样了？
           </button>
-          <button class="prompt-chip" data-prompt="顺便问一下，退货退款政策是怎样的？">
-            顺便问一下，退货退款政策是怎样的？
+          <button class="prompt-chip" data-prompt="退货退款政策是怎样的？">
+            退货退款政策是怎样的？
           </button>
         </div>
       </aside>
@@ -42,11 +38,12 @@
         <section class="chat-card">
           <div class="section-heading">
             <div>
-              <p class="section-kicker">Chat Session</p>
-              <h2>连续对话</h2>
+              <p class="section-kicker">Conversation</p>
+              <h2>对话</h2>
             </div>
             <div class="chat-toolbar">
               <span id="chatStatusBadge" class="status-badge">空闲</span>
+              <button id="memoryToggleBtn" type="button" class="ghost-btn" title="查看长期记忆">🧠 记忆</button>
               <button id="clearChatButton" type="button" class="ghost-btn">清空会话</button>
             </div>
           </div>
@@ -54,7 +51,7 @@
           <div id="chatTimeline" class="chat-timeline">
             <div class="empty-chat-state">
               <h3>还没有消息</h3>
-              <p>先输入一句话，页面会按聊天形式展示用户消息和助手回复。</p>
+              <p>输入问题，Agent 会实时展示思考过程和最终回答。</p>
             </div>
           </div>
 
@@ -87,7 +84,7 @@
               <textarea
                 id="chatInput"
                 rows="4"
-                placeholder="输入你的问题，例如：继续展开说说用药风险"
+                placeholder="输入你的问题，例如：帮我查一下最近的订单"
                 required
               ></textarea>
             </label>
@@ -97,13 +94,27 @@
             </div>
 
             <div class="action-row dual-actions">
-              <p class="helper-text">发送时会自动附带最近几轮上下文。</p>
+              <p class="helper-text">Agent 会记住最近几轮对话上下文。</p>
               <button id="sendChatButton" type="submit" class="primary-btn">发送消息</button>
             </div>
           </form>
         </section>
       </main>
     </div>
+
+    <!-- Memory sidebar overlay -->
+    <div id="memorySidebar" class="memory-sidebar hidden">
+      <div class="memory-sidebar-inner">
+        <div class="memory-sidebar-header">
+          <h3>长期记忆</h3>
+          <button id="memoryCloseBtn" type="button" class="ghost-btn" title="关闭">✕</button>
+        </div>
+        <div id="memoryContent" class="memory-content">
+          <div class="memory-loading">加载中...</div>
+        </div>
+      </div>
+    </div>
+    <div id="memoryOverlay" class="memory-overlay hidden"></div>
 
     <script src="/static/chat.js"></script>
   </body>

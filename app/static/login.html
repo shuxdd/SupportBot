@@ -185,7 +185,7 @@
         localStorage.setItem("customer_code", data.customer_code);
         localStorage.setItem("full_name", data.full_name);
 
-        const redirect = new URLSearchParams(window.location.search).get("redirect") || "/query";
+        const redirect = new URLSearchParams(window.location.search).get("redirect") || "/chat";
         window.location.href = redirect;
       } catch (err) {
         showError("网络错误，请稍后重试");

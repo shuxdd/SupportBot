@@ -59,17 +59,13 @@ app.mount("/media", StaticFiles(directory=DATA_DIR), name="media")
 
 
 @app.get("/", include_in_schema=False)
-def read_index() -> FileResponse:
-    return FileResponse(STATIC_DIR / "index.html")
+def read_root() -> FileResponse:
+    return FileResponse(STATIC_DIR / "chat.html")
 
 
 @app.get("/login", include_in_schema=False)
 def read_login_page() -> FileResponse:
     return FileResponse(STATIC_DIR / "login.html")
-
-@app.get("/query", include_in_schema=False)
-def read_query_page() -> FileResponse:
-    return FileResponse(STATIC_DIR / "index.html")
 
 
 @app.get("/chat", include_in_schema=False)

@@ -5,7 +5,6 @@ from typing import Any, Callable, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
-from app.llm.intent_classifier import IntentClassifier
 from app.llm.qwen_client import QwenClient
 from app.llm.qwen_mcp_agent import QwenMCPAgent, AgentConfig
 from app.services import mcp_tool_service
@@ -58,7 +57,6 @@ SUB_AGENT_CONFIGS: dict[str, AgentConfig] = {
         ),
         tool_names=[
             "search_knowledge_base",
-            "get_policy_detail",
             "transfer_to_human",
         ],
         enable_planner=False,
@@ -70,7 +68,6 @@ class AgentOrchestrator:
     def __init__(self, db: Session, llm_client: QwenClient):
         self.db = db
         self.llm_client = llm_client
-        self.classifier = IntentClassifier(llm_client)
 
     def run(
         self,
@@ -79,39 +76,51 @@ class AgentOrchestrator:
         memory_context: Optional[Dict[str, Any]] = None,
         debug_planner: bool = False,
         progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
+        stream_callback: Optional[Callable[[str], None]] = None,
     ) -> Dict[str, Any]:
         if progress_callback:
-            progress_callback({"type": "status", "stage": "classifying"})
+            progress_callback({"type": "status", "stage": "planning"})
 
-        intent = self.classifier.classify(user_query, memory_context)
-        logger.info(
-            "Intent classified: intent=%s confidence=%.2f reasoning=%s",
-            intent.intent,
-            intent.confidence,
-            intent.reasoning,
+        # 用通用 Agent 的 Planner 同时获取意图和计划
+        planner_agent = QwenMCPAgent(
+            db=self.db,
+            llm_client=self.llm_client,
+            config=AgentConfig(),
+        )
+        execution_plan, planner_debug = planner_agent._build_execution_plan(
+            user_query=user_query,
+            has_images=bool(images),
         )
 
-        if intent.intent == "handoff" and intent.confidence >= 0.6:
+        intent = execution_plan.get("intent", "general")
+        confidence = execution_plan.get("confidence", 0.5)
+        logger.info(
+            "Intent from planner: intent=%s confidence=%.2f",
+            intent,
+            confidence,
+        )
+
+        if intent == "handoff" and confidence >= 0.6:
             if progress_callback:
                 progress_callback({"type": "status", "stage": "handoff"})
             return self._direct_handoff(user_query, memory_context)
 
-        config = SUB_AGENT_CONFIGS.get(intent.intent)
+        config = SUB_AGENT_CONFIGS.get(intent)
         if config is None:
             config = AgentConfig()
         logger.info(
             "Dispatching to agent=%s for intent=%s",
             config.name,
-            intent.intent,
+            intent,
         )
 
         if progress_callback:
             progress_callback(
                 {
                     "type": "status",
-                    "stage": "planning",
+                    "stage": "executing",
                     "agent": config.name,
-                    "intent": intent.intent,
+                    "intent": intent,
                 }
             )
 
@@ -126,6 +135,8 @@ class AgentOrchestrator:
             debug_planner=debug_planner,
             memory_context=memory_context,
             progress_callback=progress_callback,
+            execution_plan=execution_plan,
+            stream_callback=stream_callback,
         )
 
         handoff = self._check_handoff_conditions(result)
@@ -136,7 +147,7 @@ class AgentOrchestrator:
                 + "\n\n---\n[系统提示：已为您转接人工客服，请稍候。]"
             )
 
-        result["intent"] = intent.intent
+        result["intent"] = intent
         return result
 
     def _direct_handoff(

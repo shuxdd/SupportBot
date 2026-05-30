@@ -1,15 +1,16 @@
 -- 客服助手演示数据
--- 使用方式: sqlite3 data/customer_service.db < scripts/seed_demo_data.sql
+-- 使用方式: psql -U agent -d customer_service -f scripts/seed_demo_data.sql
 
-INSERT OR IGNORE INTO customers (
+INSERT INTO customers (
   customer_code, full_name, password_hash, phone, email, address, vip_level, registered_at
 ) VALUES
   ('C0001', '张伟', '6bad6750c16a35e4a66a300d3138c07522a07dff48b0defeb75f0b90571bc931', '13800001111', 'zhangwei@email.com', '北京市朝阳区建国路88号', '金卡', '2025-06-15 10:30:00'),
   ('C0002', '李娜', 'db8cc4c4d65ff2b6ba865ab9119cd50fdfc81f9a3bcd4dbdd44b20d674745f0f', '13900002222', 'lina@email.com', '上海市浦东新区张江路200号', '普通', '2025-08-20 14:15:00'),
   ('C0003', '王强', '0bcd36103176155590d0eb2718ed1de118edb84885aad2392914cc1ba3446760', '13700003333', 'wangqiang@email.com', '深圳市南山区科技园南路12号', '钻石', '2024-11-01 09:00:00'),
-  ('C0004', '赵敏', '981fd9ab335bdcd4c425149015887c1369759c7295ab62b06efc66dcd3ee0deb', '13600004444', 'zhaomin@email.com', '广州市天河区体育西路58号', '银卡', '2026-01-10 16:45:00');
+  ('C0004', '赵敏', '981fd9ab335bdcd4c425149015887c1369759c7295ab62b06efc66dcd3ee0deb', '13600004444', 'zhaomin@email.com', '广州市天河区体育西路58号', '银卡', '2026-01-10 16:45:00')
+ON CONFLICT (customer_code) DO NOTHING;
 
-INSERT OR IGNORE INTO orders (
+INSERT INTO orders (
   customer_id, order_code, order_status, total_amount, product_name, quantity,
   order_date, shipping_address, shipping_company, tracking_number, remark
 ) VALUES
@@ -60,9 +61,10 @@ INSERT OR IGNORE INTO orders (
     'ORD20260526008', 'delivered', 19999.00, 'Apple MacBook Pro 16寸 M4 Max', 1,
     '2026-05-10 09:30:00', '深圳市南山区科技园南路12号', '顺丰速运', 'SF1234567892',
     NULL
-  );
+  )
+ON CONFLICT (order_code) DO NOTHING;
 
-INSERT OR IGNORE INTO tickets (
+INSERT INTO tickets (
   customer_id, ticket_code, issue_type, priority, status, subject, description, assigned_agent, resolution
 ) VALUES
   (
@@ -106,9 +108,10 @@ INSERT OR IGNORE INTO tickets (
     '询问会员权益升级方式',
     '我现在是金卡会员，请问怎么升级到钻石会员？需要什么条件？',
     NULL, NULL
-  );
+  )
+ON CONFLICT (ticket_code) DO NOTHING;
 
-INSERT OR IGNORE INTO policy_documents (title, content, category, tags) VALUES
+INSERT INTO policy_documents (title, content, category, tags) VALUES
 ('退货退款政策',
  '【退货退款政策】\n1. 商品签收后 7 天内支持无理由退货（不影响二次销售）。\n2. 质量问题可在签收后 15 天内申请免费退换货。\n3. 已发货未签收的订单申请退款，需承担退件运费。\n4. 虚拟商品、定制商品不支持无理由退货。\n5. 退款将在商家确认后 1-3 个工作日内原路返回。\n6. 如遇促销活动商品，退货政策以活动页面说明为准。',
  'refund', '退货,退款,7天,无理由'),
@@ -135,4 +138,5 @@ INSERT OR IGNORE INTO policy_documents (title, content, category, tags) VALUES
  'faq', '账号,登录,密码,注册'),
 ('常见问题-支付',
  '【支付相关 FAQ】\nQ: 支持哪些支付方式？\nA: 微信支付、支付宝、银联云闪付、信用卡分期（部分商品支持）。\nQ: 如何开具发票？\nA: 订单完成后在订单详情页申请电子发票，或联系客服。\nQ: 退款多久到账？\nA: 退款审核通过后 1-3 个工作日原路返回。\nQ: 可以使用优惠券吗？\nA: 下单时在优惠券栏选择可用优惠券，每单限用一张。',
- 'faq', '支付,退款,发票,优惠券');
+ 'faq', '支付,退款,发票,优惠券')
+ON CONFLICT DO NOTHING;

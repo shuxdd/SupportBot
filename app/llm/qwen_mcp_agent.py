@@ -1,6 +1,7 @@
 import base64
 import json
 import mimetypes
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -47,8 +48,17 @@ PLANNER_PROMPT = """
 2. ReAct：明确下一步最合适的动作和工具顺序。
 3. Self-Consistency：你会被多次采样，输出要稳定、可执行、短。
 
+同时判断用户意图，从以下选项中选择一个：
+- order: 查询订单、物流、商品信息
+- ticket: 查询售后工单、投诉、维修进度
+- policy: 查询退货退款政策、保修政策、配送政策等规则
+- general: 综合查询，或无法明确归类的常规客服咨询
+- handoff: 明确要求转接人工客服、投诉上级、情绪激动要求找负责人
+
 仅输出 JSON，不要输出 markdown，不要解释：
 {
+  "intent": "order|ticket|policy|general|handoff",
+  "confidence": 0.0-1.0,
   "objective": "一句话目标",
   "need_identity_verification": true,
   "image_reasoning": false,
@@ -90,8 +100,13 @@ class QwenMCPAgent:
         debug_planner: bool = False,
         memory_context: Optional[Dict[str, Any]] = None,
         progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
+        execution_plan: Optional[Dict[str, Any]] = None,
+        stream_callback: Optional[Callable[[str], None]] = None,
     ) -> Dict[str, Any]:
-        if self.config.enable_planner:
+        planner_debug = {}
+        if execution_plan is not None:
+            pass
+        elif self.config.enable_planner:
             execution_plan, planner_debug = self._build_execution_plan(
                 user_query=user_query,
                 has_images=bool(images),
@@ -105,9 +120,22 @@ class QwenMCPAgent:
                 "steps": ["解析问题", "按需调用工具", "整理结论"],
                 "final_answer_focus": ["直接回答问题", "标注依据和限制"],
             }
-            planner_debug = {}
         if progress_callback:
             progress_callback({"type": "status", "stage": "planning", "agent": self.config.name})
+
+        identity_verified = bool(
+            memory_context
+            and memory_context.get("customer_identity")
+        )
+
+        active_tool_specs = self._tool_specs()
+        active_tools = dict(self.tools)
+        if identity_verified:
+            active_tool_specs = [
+                s for s in active_tool_specs
+                if s["function"]["name"] != "verify_customer_identity"
+            ]
+            active_tools.pop("verify_customer_identity", None)
 
         messages: List[Dict[str, Any]] = [
             {"role": "system", "content": self.config.system_prompt},
@@ -124,34 +152,44 @@ class QwenMCPAgent:
         while tool_steps < self.config.max_tool_steps:
             response = self.llm_client.complete_with_tools(
                 messages=messages,
-                tools=self._tool_specs(),
+                tools=active_tool_specs,
                 temperature=0,
             )
 
             if response["tool_calls"]:
                 messages.append(response["assistant_message"])
 
-                for tool_call in response["tool_calls"]:
-                    handler = self.tools.get(tool_call["name"])
-                    if handler is None:
-                        continue
+                tool_calls = response["tool_calls"]
+                for tc in tool_calls:
                     if progress_callback:
                         progress_callback({
                             "type": "tool_call",
-                            "tool_name": tool_call["name"],
-                            "arguments": tool_call["arguments"],
+                            "tool_name": tc["name"],
+                            "arguments": tc["arguments"],
                         })
-                    result = handler(**tool_call["arguments"])
+
+                def _exec_tool(tc):
+                    handler = active_tools.get(tc["name"])
+                    if handler is None:
+                        return tc, None
+                    return tc, handler(**tc["arguments"])
+
+                with ThreadPoolExecutor(max_workers=len(tool_calls)) as pool:
+                    results = list(pool.map(_exec_tool, tool_calls))
+
+                for tc, result in results:
+                    if result is None:
+                        continue
                     if progress_callback:
                         progress_callback({
                             "type": "tool_result",
-                            "tool_name": tool_call["name"],
+                            "tool_name": tc["name"],
                             "result": result,
                         })
                     tool_outputs.append(
                         {
-                            "tool_name": tool_call["name"],
-                            "arguments": tool_call["arguments"],
+                            "tool_name": tc["name"],
+                            "arguments": tc["arguments"],
                             "result": result,
                         }
                     )
@@ -159,8 +197,8 @@ class QwenMCPAgent:
                     messages.append(
                         {
                             "role": "tool",
-                            "tool_call_id": tool_call["id"],
-                            "name": tool_call["name"],
+                            "tool_call_id": tc["id"],
+                            "name": tc["name"],
                             "content": json.dumps(result, ensure_ascii=False),
                         }
                     )
@@ -174,6 +212,7 @@ class QwenMCPAgent:
                 draft_answer=response["content"] or "",
                 tool_outputs=tool_outputs,
                 has_images=bool(images),
+                stream_callback=stream_callback,
             )
             return {
                 "answer": answer,
@@ -196,6 +235,7 @@ class QwenMCPAgent:
                 draft_answer="",
                 tool_outputs=tool_outputs,
                 has_images=bool(images),
+                stream_callback=stream_callback,
             ),
             "tool_outputs": tool_outputs,
             "planner_debug": (
@@ -212,14 +252,13 @@ class QwenMCPAgent:
     def _build_execution_plan(
         self, user_query: str, has_images: bool
     ) -> tuple[Dict[str, Any], Dict[str, Any]]:
-        candidates: List[Dict[str, Any]] = []
-        raw_candidates: List[Dict[str, Any]] = []
         planner_user_prompt = (
             f"用户问题：{user_query}\n"
             f"是否包含图片：{'是' if has_images else '否'}\n"
             "请输出最小可执行计划。"
         )
-        for temperature in PLAN_TEMPERATURES:
+
+        def _sample(temperature: float) -> dict:
             response = self.llm_client.complete(
                 messages=[
                     {"role": "system", "content": self.config.planner_prompt},
@@ -227,15 +266,16 @@ class QwenMCPAgent:
                 ],
                 temperature=temperature,
             )
-            parsed_candidate = self._parse_plan_candidate(response["content"])
-            raw_candidates.append(
-                {
-                    "temperature": temperature,
-                    "raw_content": response["content"],
-                    "parsed_plan": parsed_candidate,
-                }
-            )
-            candidates.append(parsed_candidate)
+            return {
+                "temperature": temperature,
+                "raw_content": response["content"],
+                "parsed_plan": self._parse_plan_candidate(response["content"]),
+            }
+
+        with ThreadPoolExecutor(max_workers=len(PLAN_TEMPERATURES)) as pool:
+            raw_candidates = list(pool.map(_sample, PLAN_TEMPERATURES))
+
+        candidates = [c["parsed_plan"] for c in raw_candidates]
         merged_plan = self._merge_plan_candidates(candidates, has_images=has_images)
         return merged_plan, {
             "planner_prompt": self.config.planner_prompt,
@@ -277,6 +317,15 @@ class QwenMCPAgent:
         merged_steps: List[str] = []
         merged_focus: List[str] = []
 
+        # 投票合并意图
+        intent_votes: Dict[str, float] = {}
+        for candidate in candidates:
+            intent = candidate.get("intent", "general")
+            confidence = candidate.get("confidence", 0.5)
+            intent_votes[intent] = intent_votes.get(intent, 0) + confidence
+        best_intent = max(intent_votes, key=lambda k: intent_votes[k])
+        best_confidence = intent_votes[best_intent] / len(candidates)
+
         for candidate in candidates:
             for tool_name in candidate.get("tool_sequence", []):
                 if tool_name not in self.tools:
@@ -297,6 +346,8 @@ class QwenMCPAgent:
             )
         ]
         return {
+            "intent": best_intent,
+            "confidence": round(best_confidence, 2),
             "objective": candidates[0].get("objective", "完成客户问题回答"),
             "need_identity_verification": verification_votes >= 2,
             "image_reasoning": has_images or image_votes >= 2,
@@ -323,26 +374,31 @@ class QwenMCPAgent:
         draft_answer: str,
         tool_outputs: List[Dict[str, Any]],
         has_images: bool,
+        stream_callback: Optional[Callable[[str], None]] = None,
     ) -> str:
-        response = self.llm_client.complete(
-            messages=[
-                {"role": "system", "content": self.config.finalizer_prompt},
-                {
-                    "role": "user",
-                    "content": json.dumps(
-                        {
-                            "user_query": user_query,
-                            "has_images": has_images,
-                            "execution_plan": execution_plan,
-                            "draft_answer": draft_answer,
-                            "tool_outputs": tool_outputs,
-                        },
-                        ensure_ascii=False,
-                    ),
-                },
-            ],
-            temperature=0,
-        )
+        messages = [
+            {"role": "system", "content": self.config.finalizer_prompt},
+            {
+                "role": "user",
+                "content": json.dumps(
+                    {
+                        "user_query": user_query,
+                        "has_images": has_images,
+                        "execution_plan": execution_plan,
+                        "draft_answer": draft_answer,
+                        "tool_outputs": tool_outputs,
+                    },
+                    ensure_ascii=False,
+                ),
+            },
+        ]
+        if stream_callback:
+            chunks = []
+            for chunk in self.llm_client.complete_stream(messages=messages, temperature=0):
+                chunks.append(chunk)
+                stream_callback(chunk)
+            return "".join(chunks) or draft_answer
+        response = self.llm_client.complete(messages=messages, temperature=0)
         return response["content"] or draft_answer
 
     def _build_memory_messages(
@@ -474,14 +530,8 @@ class QwenMCPAgent:
             "track_shipment": (
                 lambda **kwargs: mcp_tool_service.track_shipment(self.db, **kwargs)
             ),
-            "check_refund_policy": (
-                lambda **kwargs: mcp_tool_service.check_refund_policy(self.db, **kwargs)
-            ),
             "search_knowledge_base": (
                 lambda **kwargs: mcp_tool_service.search_knowledge_base(self.db, **kwargs)
-            ),
-            "get_policy_detail": (
-                lambda **kwargs: mcp_tool_service.get_policy_detail(self.db, **kwargs)
             ),
             "transfer_to_human": (
                 lambda **kwargs: mcp_tool_service.transfer_to_human(self.db, **kwargs)
@@ -575,17 +625,6 @@ class QwenMCPAgent:
             {
                 "type": "function",
                 "function": {
-                    "name": "check_refund_policy",
-                    "description": "查询退货退款政策说明。",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {},
-                    },
-                },
-            },
-            {
-                "type": "function",
-                "function": {
                     "name": "search_knowledge_base",
                     "description": "搜索知识库，查找退货退款政策、配送政策、保修说明、会员权益等。",
                     "parameters": {
@@ -595,20 +634,6 @@ class QwenMCPAgent:
                             "limit": {"type": "integer", "description": "返回条数，默认5"},
                         },
                         "required": ["query"],
-                    },
-                },
-            },
-            {
-                "type": "function",
-                "function": {
-                    "name": "get_policy_detail",
-                    "description": "获取某条政策文档的完整内容。",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "document_id": {"type": "integer", "description": "文档ID"},
-                        },
-                        "required": ["document_id"],
                     },
                 },
             },
