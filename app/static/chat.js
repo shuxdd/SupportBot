@@ -120,6 +120,78 @@ function renderMarkdown(text) {
   return escapeHtml(text).replaceAll("\n", "<br />");
 }
 
+// ── Data card rendering ───────────────────────────────
+
+const ORDER_STATUS_LABELS = {
+  pending: "待付款", paid: "已付款", shipped: "已发货",
+  delivered: "已送达", refunding: "退款中", cancelled: "已取消",
+};
+
+const TICKET_STATUS_LABELS = {
+  open: "待处理", in_progress: "处理中", resolved: "已解决", closed: "已关闭",
+};
+
+const PRIORITY_LABELS = { low: "低", medium: "中", high: "高", urgent: "紧急" };
+
+function renderOrderCard(order) {
+  const status = ORDER_STATUS_LABELS[order.order_status] || order.order_status;
+  const amount = order.total_amount != null ? `¥${order.total_amount}` : "—";
+  const date = order.order_date ? formatTime(order.order_date) : "";
+  return `
+    <div class="data-card order-card">
+      <div class="card-header">
+        <span class="card-title">${escapeHtml(order.product_name)}</span>
+        <span class="card-badge order-status-${escapeHtml(order.order_status)}">${status}</span>
+      </div>
+      <div class="card-body">
+        <div class="card-row"><span class="card-label">订单号</span><span class="card-value">${escapeHtml(order.order_code)}</span></div>
+        <div class="card-row"><span class="card-label">数量</span><span class="card-value">${order.quantity}</span></div>
+        <div class="card-row"><span class="card-label">金额</span><span class="card-value card-amount">${amount}</span></div>
+        ${date ? `<div class="card-row"><span class="card-label">下单时间</span><span class="card-value">${date}</span></div>` : ""}
+        ${order.shipping_company ? `<div class="card-row"><span class="card-label">物流</span><span class="card-value">${escapeHtml(order.shipping_company)} ${escapeHtml(order.tracking_number || "")}</span></div>` : ""}
+        ${order.shipping_address ? `<div class="card-row"><span class="card-label">地址</span><span class="card-value">${escapeHtml(order.shipping_address)}</span></div>` : ""}
+      </div>
+    </div>`;
+}
+
+function renderTicketCard(ticket) {
+  const status = TICKET_STATUS_LABELS[ticket.status] || ticket.status;
+  const priority = PRIORITY_LABELS[ticket.priority] || ticket.priority;
+  return `
+    <div class="data-card ticket-card">
+      <div class="card-header">
+        <span class="card-title">${escapeHtml(ticket.subject)}</span>
+        <span class="card-badge ticket-status-${escapeHtml(ticket.status)}">${status}</span>
+      </div>
+      <div class="card-body">
+        <div class="card-row"><span class="card-label">工单号</span><span class="card-value">${escapeHtml(ticket.ticket_code)}</span></div>
+        <div class="card-row"><span class="card-label">类型</span><span class="card-value">${escapeHtml(ticket.issue_type)}</span></div>
+        <div class="card-row"><span class="card-label">优先级</span><span class="card-value priority-${escapeHtml(ticket.priority)}">${priority}</span></div>
+        ${ticket.description ? `<div class="card-row"><span class="card-label">描述</span><span class="card-value">${escapeHtml(ticket.description).substring(0, 100)}</span></div>` : ""}
+        ${ticket.resolution ? `<div class="card-row"><span class="card-label">解决</span><span class="card-value">${escapeHtml(ticket.resolution).substring(0, 100)}</span></div>` : ""}
+      </div>
+    </div>`;
+}
+
+function renderToolCards(toolOutputs) {
+  if (!toolOutputs || toolOutputs.length === 0) return "";
+  const cards = [];
+  for (const t of toolOutputs) {
+    const r = t.result || {};
+    if (t.tool_name === "get_customer_orders" && r.orders) {
+      for (const order of r.orders) cards.push(renderOrderCard(order));
+    } else if (t.tool_name === "create_order" && r.order) {
+      cards.push(renderOrderCard(r.order));
+    } else if (t.tool_name === "update_order" && r.order) {
+      cards.push(renderOrderCard(r.order));
+    } else if (t.tool_name === "get_customer_tickets" && r.tickets) {
+      for (const ticket of r.tickets) cards.push(renderTicketCard(ticket));
+    }
+  }
+  if (cards.length === 0) return "";
+  return `<div class="data-cards">${cards.join("")}</div>`;
+}
+
 function formatTime(isoString) {
   if (!isoString) return "";
   const d = new Date(isoString);
@@ -277,6 +349,7 @@ function renderChat() {
         : "";
 
       // Tool outputs
+      const toolCardsHtml = renderToolCards(message.toolOutputs);
       const toolsHtml = message.toolOutputs && message.toolOutputs.length > 0
         ? `<details class="tool-steps">
             <summary>工具调用（${message.toolOutputs.length} 步）</summary>
@@ -308,6 +381,7 @@ function renderChat() {
             ${imageHtml}
             ${audioHtml}
           </div>
+          ${toolCardsHtml}
           ${streamHtml}
           ${toolsHtml}
         </article>

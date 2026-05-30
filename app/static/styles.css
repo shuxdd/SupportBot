@@ -504,6 +504,93 @@ body {
   margin-top: 8px;
 }
 
+/* ── Data cards (orders / tickets) ─────────────────── */
+
+.data-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.data-card {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.02);
+}
+
+.card-title {
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.card-badge {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-weight: 500;
+}
+
+/* Order status colors */
+.order-status-pending { background: #fef3c7; color: #92400e; }
+.order-status-paid { background: #dbeafe; color: #1e40af; }
+.order-status-shipped { background: #d1fae5; color: #065f46; }
+.order-status-delivered { background: #d1fae5; color: #065f46; }
+.order-status-refunding { background: #fee2e2; color: #991b1b; }
+.order-status-cancelled { background: #f3f4f6; color: #6b7280; }
+
+/* Ticket status colors */
+.ticket-status-open { background: #fef3c7; color: #92400e; }
+.ticket-status-in_progress { background: #dbeafe; color: #1e40af; }
+.ticket-status-resolved { background: #d1fae5; color: #065f46; }
+.ticket-status-closed { background: #f3f4f6; color: #6b7280; }
+
+/* Priority colors */
+.priority-low { color: #6b7280; }
+.priority-medium { color: #d97706; }
+.priority-high { color: #dc2626; }
+.priority-urgent { color: #dc2626; font-weight: 600; }
+
+.card-body {
+  padding: 10px 14px;
+}
+
+.card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 3px 0;
+  font-size: 0.85rem;
+  gap: 12px;
+}
+
+.card-label {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.card-value {
+  color: var(--ink);
+  text-align: right;
+  word-break: break-all;
+}
+
+.card-amount {
+  font-weight: 600;
+  color: #dc2626;
+}
+
 .audio-meta {
   margin: 8px 0 0;
   font-size: 0.8rem;
