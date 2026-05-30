@@ -71,6 +71,44 @@ STYLE_KEYWORDS = {
 }
 
 
+SUMMARIZE_PROMPT = """请将以下客服对话压缩为简洁的摘要，保留关键信息（订单号、问题、结论）。
+
+对话内容：
+{conversation_text}
+
+要求：
+- 输出纯文本摘要，不要输出 JSON
+- 控制在 100 字以内
+- 保留重要的事实信息（订单号、金额、状态、承诺）
+- 丢失细节时优先保留结论"""
+
+
+def summarize_old_messages(conversation_texts: list[str]) -> Optional[str]:
+    """将旧对话压缩为摘要。失败时返回 None。"""
+    if not conversation_texts:
+        return None
+    try:
+        from app.llm.qwen_client import QwenClient
+
+        client = QwenClient()
+        conversation_text = "\n".join(
+            f"[{i+1}] {text}" for i, text in enumerate(conversation_texts) if text.strip()
+        )
+        if not conversation_text.strip():
+            return None
+
+        prompt = SUMMARIZE_PROMPT.format(conversation_text=conversation_text)
+        result = client.complete(
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.1,
+        )
+        content = (result.get("content") or "").strip()
+        return content if content else None
+    except Exception as exc:
+        logger.error("Message summarization failed: %s", exc, exc_info=True)
+        return None
+
+
 EXTRACTION_PROMPT = """你是客户记忆分析系统。分析以下客服对话，提取关键信息。
 
 对话内容：

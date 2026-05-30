@@ -451,16 +451,20 @@ class QwenMCPAgent:
                 f"- 客户姓名：{customer_identity.get('full_name', '未知')}\n"
                 "（该客户已通过登录认证，无需再次验证身份）"
             )
+        memory_summary = memory_context.get("memory_summary")
         short_term_memories = memory_context.get("short_term_memories", [])
-        if short_term_memories:
-            formatted_memories = []
-            for item in short_term_memories:
-                role = item.get("role", "unknown")
-                content = item.get("content", "")
-                multimodal_payload = item.get("multimodal_payload")
-                suffix = f" [多模态摘要: {multimodal_payload}]" if multimodal_payload else ""
-                formatted_memories.append(f"{role}: {content}{suffix}")
-            memory_lines.append("短期记忆：\n" + "\n".join(formatted_memories))
+        if memory_summary or short_term_memories:
+            parts = []
+            if memory_summary:
+                parts.append(f"历史对话摘要：\n{memory_summary}")
+            if short_term_memories:
+                for item in short_term_memories:
+                    role = item.get("role", "unknown")
+                    content = item.get("content", "")
+                    multimodal_payload = item.get("multimodal_payload")
+                    suffix = f" [多模态摘要: {multimodal_payload}]" if multimodal_payload else ""
+                    parts.append(f"{role}: {content}{suffix}")
+            memory_lines.append("对话上下文：\n" + "\n".join(parts))
 
         user_profile = memory_context.get("user_profile")
         if user_profile:

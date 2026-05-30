@@ -196,11 +196,15 @@ def _resolve_customer_from_agent_result(
     return None
 
 
+SHORT_TERM_RECENT_COUNT = 6
+SHORT_TERM_FETCH_LIMIT = 20
+
+
 def _build_memory_context(db: Session, customer, query: str) -> dict:
     with ThreadPoolExecutor(max_workers=3) as pool:
         f_short = pool.submit(
             conversation_memory_service.list_recent_conversation_memories,
-            db, customer_id=customer.id, limit=6,
+            db, customer_id=customer.id, limit=SHORT_TERM_FETCH_LIMIT,
         )
         f_profile = pool.submit(
             memory_service.get_user_profile, db, customer.id,
@@ -209,22 +213,33 @@ def _build_memory_context(db: Session, customer, query: str) -> dict:
             memory_service.get_relevant_memory_events,
             db, customer_id=customer.id, query=query, limit=5,
         )
-        short_term_memories = f_short.result()
+        all_memories = f_short.result()
         user_profile = f_profile.result()
         relevant_events = f_events.result()
+
+    # 滑动摘要：超过 SHORT_TERM_RECENT_COUNT 条时，旧的压缩为摘要
+    memory_summary = None
+    recent_memories = all_memories
+    if len(all_memories) > SHORT_TERM_RECENT_COUNT:
+        old_memories = all_memories[: -SHORT_TERM_RECENT_COUNT]
+        recent_memories = all_memories[-SHORT_TERM_RECENT_COUNT:]
+        old_texts = [m.content for m in old_memories if m.content.strip()]
+        if old_texts:
+            memory_summary = memory_service.summarize_old_messages(old_texts)
 
     return {
         "customer_identity": {
             "customer_code": customer.customer_code,
             "full_name": customer.full_name,
         },
+        "memory_summary": memory_summary,
         "short_term_memories": [
             {
                 "role": memory.role,
                 "content": memory.content,
                 "multimodal_payload": memory.multimodal_payload,
             }
-            for memory in short_term_memories
+            for memory in recent_memories
         ],
         "user_profile": (
             {
