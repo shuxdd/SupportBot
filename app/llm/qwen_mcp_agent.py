@@ -137,6 +137,14 @@ class QwenMCPAgent:
             and memory_context.get("customer_identity")
         )
 
+        # 已登录时覆盖执行计划中的验权标记
+        if identity_verified:
+            execution_plan["need_identity_verification"] = False
+            execution_plan["tool_sequence"] = [
+                t for t in execution_plan.get("tool_sequence", [])
+                if t != "verify_customer_identity"
+            ]
+
         active_tool_specs = self._tool_specs()
         active_tools = dict(self.tools)
         if identity_verified:
@@ -146,12 +154,24 @@ class QwenMCPAgent:
             ]
             active_tools.pop("verify_customer_identity", None)
 
+        # 已登录时使用跳过验权的系统提示
+        system_prompt = self.config.system_prompt
+        if identity_verified:
+            system_prompt = system_prompt.replace(
+                "涉及客户隐私数据时，优先完成身份验证。\n",
+                "用户已通过登录认证，直接使用已知身份查询，无需再次验证。\n",
+            )
+            system_prompt = system_prompt.replace(
+                "涉及客户隐私数据时，优先完成身份验证。",
+                "用户已通过登录认证，直接使用已知身份查询，无需再次验证。",
+            )
+
         messages: List[Dict[str, Any]] = [
-            {"role": "system", "content": self.config.system_prompt},
+            {"role": "system", "content": system_prompt},
             *self._build_memory_messages(memory_context),
             {
                 "role": "system",
-                "content": self._format_execution_plan(execution_plan),
+                "content": self._format_execution_plan(execution_plan, identity_verified),
             },
             {"role": "user", "content": self._build_user_content(user_query, images or [])},
         ]
@@ -365,11 +385,16 @@ class QwenMCPAgent:
             "final_answer_focus": merged_focus[:5] or ["直接回答问题", "说明依据与限制"],
         }
 
-    def _format_execution_plan(self, execution_plan: Dict[str, Any]) -> str:
+    def _format_execution_plan(
+        self, execution_plan: Dict[str, Any], identity_verified: bool = False
+    ) -> str:
+        need_verify = execution_plan.get("need_identity_verification", False)
+        if identity_verified:
+            need_verify = False
         return (
             "内部执行计划（已做多候选一致性筛选）：\n"
             f"- 目标：{execution_plan['objective']}\n"
-            f"- 是否优先验权：{'是' if execution_plan['need_identity_verification'] else '否'}\n"
+            f"- 是否优先验权：{'是' if need_verify else '否'}\n"
             f"- 是否结合图片：{'是' if execution_plan['image_reasoning'] else '否'}\n"
             f"- 推荐工具顺序：{', '.join(execution_plan['tool_sequence']) or '按需决定'}\n"
             f"- 关键步骤：{'；'.join(execution_plan['steps'])}\n"
@@ -470,7 +495,7 @@ class QwenMCPAgent:
     ) -> Dict[str, Any]:
         return {
             **planner_debug,
-            "execution_plan_prompt": self._format_execution_plan(execution_plan),
+            "execution_plan_prompt": self._format_execution_plan(execution_plan, identity_verified=True),
             "executed_tools": [
                 {
                     "tool_name": item["tool_name"],
