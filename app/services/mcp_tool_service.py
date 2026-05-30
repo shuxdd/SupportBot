@@ -288,6 +288,39 @@ def update_order(
     return {"success": True, "order": serialize_order(updated)}
 
 
+def cancel_order(
+    db: Session,
+    order_code: str,
+    reason: Optional[str] = None,
+) -> dict:
+    from sqlalchemy import select as sa_select
+    stmt = sa_select(Order).where(Order.order_code == order_code)
+    order = db.scalar(stmt)
+    if order is None:
+        return {"success": False, "reason": "order not found", "order_code": order_code}
+
+    cancellable_statuses = {"pending", "paid"}
+    if order.order_status not in cancellable_statuses:
+        return {
+            "success": False,
+            "reason": f"订单状态为 {order.order_status}，无法取消",
+            "order_code": order_code,
+            "current_status": order.order_status,
+        }
+
+    from app.schemas.order import OrderUpdate
+    remark_parts = []
+    if order.remark:
+        remark_parts.append(order.remark)
+    if reason:
+        remark_parts.append(f"取消原因：{reason}")
+    updated = order_service.update_order(db, order, OrderUpdate(
+        order_status="cancelled",
+        remark="；".join(remark_parts) if remark_parts else None,
+    ))
+    return {"success": True, "order": serialize_order(updated)}
+
+
 def verify_customer(
     db: Session,
     customer_code: str,

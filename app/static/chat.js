@@ -184,6 +184,8 @@ function renderToolCards(toolOutputs) {
       cards.push(renderOrderCard(r.order));
     } else if (t.tool_name === "update_order" && r.order) {
       cards.push(renderOrderCard(r.order));
+    } else if (t.tool_name === "cancel_order" && r.order) {
+      cards.push(renderOrderCard(r.order));
     } else if (t.tool_name === "get_customer_tickets" && r.tickets) {
       for (const ticket of r.tickets) cards.push(renderTicketCard(ticket));
     }

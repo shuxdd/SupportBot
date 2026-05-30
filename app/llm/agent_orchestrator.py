@@ -15,7 +15,7 @@ SUB_AGENT_CONFIGS: dict[str, AgentConfig] = {
     "order": AgentConfig(
         name="order",
         system_prompt=(
-            "你是电商客服订单助手。可以查询订单状态、物流信息和商品信息，也可以帮用户创建新订单。\n"
+            "你是电商客服订单助手。可以查询订单状态、物流信息和商品信息，也可以帮用户创建新订单、取消订单。\n"
             "涉及客户隐私数据时，优先完成身份验证。\n"
             "当出现以下情况时，使用 transfer_to_human 工具转接人工客服：\n"
             "1. 用户身份验证连续失败\n"
@@ -28,6 +28,7 @@ SUB_AGENT_CONFIGS: dict[str, AgentConfig] = {
             "get_customer_orders",
             "create_order",
             "update_order",
+            "cancel_order",
             "track_shipment",
             "search_knowledge_base",
             "transfer_to_human",
