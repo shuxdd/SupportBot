@@ -711,6 +711,25 @@ async def agent_query_ws(websocket: WebSocket):
                 conversation_service.touch_conversation(db, conversation_id)
             if conversation_id:
                 conversation_service.update_title_if_first_message(db, conversation_id, original_message)
+
+            # 长期记忆提炼（与 REST 端点一致）
+            short_term_count = conversation_memory_service.count_conversation_memories(
+                db, customer_id=customer.id,
+            )
+            if (
+                short_term_count >= SHORT_TERM_TRIGGER_MESSAGE_COUNT
+                and short_term_count % SHORT_TERM_TRIGGER_MESSAGE_COUNT == 0
+            ):
+                conversation_texts = memory_service.get_conversation_texts_for_extraction(
+                    db=db, customer_id=customer.id, limit=SHORT_TERM_TRIGGER_MESSAGE_COUNT,
+                )
+                memory_events, user_profile = memory_service.refresh_conversation_memory(
+                    db=db, customer=customer, conversation_texts=conversation_texts,
+                )
+                logger.info(
+                    "Auto extracted long-term memory (WS) for customer_id=%s count=%s events=%s",
+                    customer.id, short_term_count, len(memory_events),
+                )
                 try:
                     updated_conv = conversation_service.get_conversation(db, conversation_id, customer.id)
                     if updated_conv:
