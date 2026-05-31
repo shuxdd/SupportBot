@@ -1,13 +1,16 @@
 -- 客服助手演示数据
 -- 使用方式: psql -U agent -d customer_service -f scripts/seed_demo_data.sql
 
+-- 统一更新所有客户密码为 123456
+UPDATE customers SET password_hash = '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92';
+
 INSERT INTO customers (
   customer_code, full_name, password_hash, phone, email, address, vip_level, registered_at
 ) VALUES
-  ('C0001', '张伟', '6bad6750c16a35e4a66a300d3138c07522a07dff48b0defeb75f0b90571bc931', '13800001111', 'zhangwei@email.com', '北京市朝阳区建国路88号', '金卡', '2025-06-15 10:30:00'),
-  ('C0002', '李娜', 'db8cc4c4d65ff2b6ba865ab9119cd50fdfc81f9a3bcd4dbdd44b20d674745f0f', '13900002222', 'lina@email.com', '上海市浦东新区张江路200号', '普通', '2025-08-20 14:15:00'),
-  ('C0003', '王强', '0bcd36103176155590d0eb2718ed1de118edb84885aad2392914cc1ba3446760', '13700003333', 'wangqiang@email.com', '深圳市南山区科技园南路12号', '钻石', '2024-11-01 09:00:00'),
-  ('C0004', '赵敏', '981fd9ab335bdcd4c425149015887c1369759c7295ab62b06efc66dcd3ee0deb', '13600004444', 'zhaomin@email.com', '广州市天河区体育西路58号', '银卡', '2026-01-10 16:45:00')
+  ('C0001', '张伟', '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', '13800001111', 'zhangwei@email.com', '北京市朝阳区建国路88号', '金卡', '2025-06-15 10:30:00'),
+  ('C0002', '李娜', '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', '13900002222', 'lina@email.com', '上海市浦东新区张江路200号', '普通', '2025-08-20 14:15:00'),
+  ('C0003', '王强', '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', '13700003333', 'wangqiang@email.com', '深圳市南山区科技园南路12号', '钻石', '2024-11-01 09:00:00'),
+  ('C0004', '赵敏', '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', '13600004444', 'zhaomin@email.com', '广州市天河区体育西路58号', '银卡', '2026-01-10 16:45:00')
 ON CONFLICT (customer_code) DO NOTHING;
 
 INSERT INTO orders (
@@ -144,12 +147,12 @@ ON CONFLICT DO NOTHING;
 INSERT INTO customers (
   customer_code, full_name, password_hash, phone, email, address, vip_level, registered_at
 ) VALUES
-  ('C0005', '陈静', '6bad6750c16a35e4a66a300d3138c07522a07dff48b0defeb75f0b90571bc931', '13500005555', 'chenjing@email.com', '杭州市西湖区文三路100号', '金卡', '2025-03-10 09:00:00'),
-  ('C0006', '刘洋', 'db8cc4c4d65ff2b6ba865ab9119cd50fdfc81f9a3bcd4dbdd44b20d674745f0f', '15800006666', 'liuyang@email.com', '成都市武侯区天府大道999号', '普通', '2025-07-22 11:30:00'),
-  ('C0007', '周婷', '0bcd36103176155590d0eb2718ed1de118edb84885aad2392914cc1ba3446760', '18600007777', 'zhouting@email.com', '武汉市洪山区珞喻路88号', '钻石', '2024-09-05 15:00:00'),
-  ('C0008', '孙浩然', '981fd9ab335bdcd4c425149015887c1369759c7295ab62b06efc66dcd3ee0deb', '15000008888', 'sunhaoran@email.com', '南京市鼓楼区中山北路66号', '银卡', '2026-02-18 08:45:00'),
-  ('C0009', '吴磊', 'a1b2c3d4e5f6789012345678901234567890abcdef1234567890abcdef123456', '13300009999', 'wulei@email.com', '西安市雁塔区科技路88号', '金卡', '2025-05-15 10:00:00'),
-  ('C0010', '郑雪', 'b2c3d4e5f67890123456789012345678901abcdef12345678901abcdef1234567', '18800001010', 'zhengxue@email.com', '重庆市渝中区解放碑步行街88号', '钻石', '2024-12-01 14:00:00')
+  ('C0005', '陈静', '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', '13500005555', 'chenjing@email.com', '杭州市西湖区文三路100号', '金卡', '2025-03-10 09:00:00'),
+  ('C0006', '刘洋', '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', '15800006666', 'liuyang@email.com', '成都市武侯区天府大道999号', '普通', '2025-07-22 11:30:00'),
+  ('C0007', '周婷', '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', '18600007777', 'zhouting@email.com', '武汉市洪山区珞喻路88号', '钻石', '2024-09-05 15:00:00'),
+  ('C0008', '孙浩然', '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', '15000008888', 'sunhaoran@email.com', '南京市鼓楼区中山北路66号', '银卡', '2026-02-18 08:45:00'),
+  ('C0009', '吴磊', '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', '13300009999', 'wulei@email.com', '西安市雁塔区科技路88号', '金卡', '2025-05-15 10:00:00'),
+  ('C0010', '郑雪', '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', '18800001010', 'zhengxue@email.com', '重庆市渝中区解放碑步行街88号', '钻石', '2024-12-01 14:00:00')
 ON CONFLICT (customer_code) DO NOTHING;
 
 INSERT INTO orders (
