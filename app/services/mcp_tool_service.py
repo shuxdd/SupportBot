@@ -6,12 +6,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import Customer, Order, Product, Ticket
+from app.schemas.notification import NotificationCreate
 from app.schemas.order import OrderCreate
 from app.schemas.ticket import TicketCreate
 from app.services import (
     customer_service,
     identity_service,
     knowledge_base_service,
+    notification_service,
     order_service,
     product_service,
     ticket_service,
@@ -85,6 +87,33 @@ def serialize_product(product: Product) -> dict:
         "created_at": product.created_at.isoformat(),
         "updated_at": product.updated_at.isoformat(),
     }
+
+
+STATUS_LABELS = {
+    "pending": "待付款",
+    "paid": "已付款",
+    "shipped": "已发货",
+    "delivered": "已签收",
+    "refunding": "退款中",
+    "cancelled": "已取消",
+}
+
+
+def _notify_order_status(
+    db: Session,
+    order: Order,
+    old_status: str,
+    new_status: str,
+) -> None:
+    old_label = STATUS_LABELS.get(old_status, old_status)
+    new_label = STATUS_LABELS.get(new_status, new_status)
+    notification_service.create_notification(db, NotificationCreate(
+        customer_id=order.customer_id,
+        notification_type="order_status",
+        title=f"订单状态变更：{order.order_code}",
+        content=f"您的订单 {order.order_code}（{order.product_name}）状态已从「{old_label}」变更为「{new_label}」。",
+        related_order_code=order.order_code,
+    ))
 
 
 def search_products(
@@ -326,8 +355,13 @@ def update_order(
     if not fields:
         return {"success": False, "reason": "no fields to update"}
 
+    old_status = order.order_status
     from app.schemas.order import OrderUpdate
     updated = order_service.update_order(db, order, OrderUpdate(**fields))
+
+    if "order_status" in fields and fields["order_status"] != old_status:
+        _notify_order_status(db, updated, old_status, fields["order_status"])
+
     return {"success": True, "order": serialize_order(updated)}
 
 
@@ -357,10 +391,12 @@ def cancel_order(
         remark_parts.append(order.remark)
     if reason:
         remark_parts.append(f"取消原因：{reason}")
+    old_status = order.order_status
     updated = order_service.update_order(db, order, OrderUpdate(
         order_status="cancelled",
         remark="；".join(remark_parts) if remark_parts else None,
     ))
+    _notify_order_status(db, updated, old_status, "cancelled")
     return {"success": True, "order": serialize_order(updated)}
 
 
@@ -393,6 +429,7 @@ def confirm_payment(
         order_status="paid",
         remark="；".join(remark_parts) if remark_parts else None,
     ))
+    _notify_order_status(db, updated, "pending", "paid")
     return {"success": True, "order": serialize_order(updated)}
 
 

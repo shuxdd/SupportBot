@@ -7,6 +7,7 @@ from app.db.models import (
     Customer,
     MemoryEvent,
     MemoryPreference,
+    Notification,
     Order,
     PolicyDocument,
     Product,

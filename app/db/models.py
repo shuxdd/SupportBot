@@ -47,6 +47,9 @@ class Customer(Base):
     conversation_memories: Mapped[list["ConversationMemory"]] = relationship(
         back_populates="customer", cascade="all, delete-orphan"
     )
+    notifications: Mapped[list["Notification"]] = relationship(
+        back_populates="customer", cascade="all, delete-orphan"
+    )
 
 
 class Order(Base):
@@ -245,3 +248,20 @@ class ConversationMemory(Base):
     conversation: Mapped[Optional["Conversation"]] = relationship(
         back_populates="conversation_memories"
     )
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"), index=True)
+    notification_type: Mapped[str] = mapped_column(String(64), index=True)  # order_status / payment_remind
+    title: Mapped[str] = mapped_column(String(255))
+    content: Mapped[str] = mapped_column(Text)
+    related_order_code: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    is_read: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), nullable=False
+    )
+
+    customer: Mapped["Customer"] = relationship(back_populates="notifications")

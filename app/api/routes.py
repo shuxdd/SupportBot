@@ -50,12 +50,14 @@ from app.schemas.memory import (
 )
 from app.schemas.memory_preference import MemoryPreferenceRead, MemoryPreferenceUpsert
 from app.schemas.customer import CustomerCreate, CustomerRead, CustomerUpdate
+from app.schemas.notification import NotificationRead
 from app.schemas.order import OrderCreate, OrderRead, OrderUpdate
 from app.schemas.ticket import TicketCreate, TicketRead, TicketUpdate
 from app.services import (
     knowledge_base_service,
     memory_preference_service,
     memory_service,
+    notification_service,
     order_service,
     customer_service,
     ticket_service,
@@ -1333,3 +1335,52 @@ def update_ticket(
             detail="ticket not found",
         )
     return ticket_service.update_ticket(db, ticket, payload)
+
+
+# ── Notifications ────────────────────────────────────────────
+
+
+@router.get(
+    "/notifications",
+    response_model=list[NotificationRead],
+    tags=["Notifications"],
+    summary="获取客户通知",
+)
+def get_notifications(
+    customer_id: int = Query(..., description="客户ID"),
+    unread_only: bool = Query(False, description="仅未读"),
+    limit: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+) -> list[NotificationRead]:
+    if unread_only:
+        return notification_service.get_unread_notifications(db, customer_id, limit)
+    return notification_service.get_all_notifications(db, customer_id, limit)
+
+
+@router.put(
+    "/notifications/{notification_id}/read",
+    tags=["Notifications"],
+    summary="标记单条通知已读",
+)
+def mark_notification_read(
+    notification_id: int,
+    customer_id: int = Query(..., description="客户ID"),
+    db: Session = Depends(get_db),
+) -> dict:
+    ok = notification_service.mark_read(db, notification_id, customer_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="notification not found")
+    return {"success": True}
+
+
+@router.put(
+    "/notifications/read-all",
+    tags=["Notifications"],
+    summary="标记全部通知已读",
+)
+def mark_all_notifications_read(
+    customer_id: int = Query(..., description="客户ID"),
+    db: Session = Depends(get_db),
+) -> dict:
+    count = notification_service.mark_all_read(db, customer_id)
+    return {"success": True, "marked_count": count}

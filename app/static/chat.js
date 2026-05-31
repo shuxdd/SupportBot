@@ -893,4 +893,97 @@ async function initApp() {
 }
 
 newConvBtn.addEventListener("click", handleNewConversation);
+
+// ── Notifications ────────────────────────────────────────
+
+const notificationBar = document.getElementById("notificationBar");
+const notificationList = document.getElementById("notificationList");
+const notifMarkAllBtn = document.getElementById("notifMarkAllBtn");
+
+async function fetchNotifications() {
+  const customerId = localStorage.getItem("customer_id");
+  if (!customerId) return [];
+  try {
+    const resp = await fetch(`${API_BASE}/notifications?customer_id=${customerId}&unread_only=true`);
+    if (!resp.ok) return [];
+    return await resp.json();
+  } catch {
+    return [];
+  }
+}
+
+async function markNotificationRead(id) {
+  const customerId = localStorage.getItem("customer_id");
+  if (!customerId) return;
+  try {
+    await fetch(`${API_BASE}/notifications/${id}/read?customer_id=${customerId}`, { method: "PUT" });
+  } catch {}
+}
+
+async function markAllNotificationsRead() {
+  const customerId = localStorage.getItem("customer_id");
+  if (!customerId) return;
+  try {
+    await fetch(`${API_BASE}/notifications/read-all?customer_id=${customerId}`, { method: "PUT" });
+    renderNotifications([]);
+  } catch {}
+}
+
+function formatNotifTime(isoStr) {
+  if (!isoStr) return "";
+  const d = new Date(isoStr);
+  const now = new Date();
+  const diffMs = now - d;
+  const diffMin = Math.floor(diffMs / 60000);
+  if (diffMin < 1) return "刚刚";
+  if (diffMin < 60) return `${diffMin}分钟前`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour}小时前`;
+  return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function renderNotifications(notifications) {
+  if (!notifications || notifications.length === 0) {
+    notificationBar.classList.add("hidden");
+    return;
+  }
+  notificationBar.classList.remove("hidden");
+  notificationList.innerHTML = notifications
+    .map(
+      (n) => `
+    <div class="notification-item" data-id="${n.id}">
+      <div class="notification-item-content">
+        <span class="notification-item-title">${escapeHtml(n.title)}</span>
+        <span class="notification-item-text">${escapeHtml(n.content)}</span>
+      </div>
+      <span class="notification-item-time">${formatNotifTime(n.created_at)}</span>
+      <button class="notification-read-btn" data-id="${n.id}">已读</button>
+    </div>`
+    )
+    .join("");
+
+  notificationList.querySelectorAll(".notification-read-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.getAttribute("data-id");
+      await markNotificationRead(Number(id));
+      const item = btn.closest(".notification-item");
+      if (item) item.remove();
+      if (notificationList.children.length === 0) {
+        notificationBar.classList.add("hidden");
+      }
+    });
+  });
+}
+
+notifMarkAllBtn.addEventListener("click", markAllNotificationsRead);
+
+async function pollNotifications() {
+  const notifications = await fetchNotifications();
+  renderNotifications(notifications);
+}
+
+// Poll every 30 seconds
+setInterval(pollNotifications, 30000);
+
 initApp();
+pollNotifications();
