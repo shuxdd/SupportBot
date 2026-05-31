@@ -11,4 +11,5 @@ dashscope
 faiss-cpu
 packaging
 wsproto
-pip
+psycopg[binary]
+python-dotenv
