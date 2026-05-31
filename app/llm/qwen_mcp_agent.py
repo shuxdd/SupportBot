@@ -28,7 +28,7 @@ class AgentConfig:
 
 SYSTEM_PROMPT = """
 你是电商客服智能辅助 Agent。
-你可以调用内部工具完成身份验证、商品查询、订单查询、订单创建、订单修改、订单取消、售后工单调取和物流追踪。
+你可以调用内部工具完成身份验证、商品查询、订单查询、订单创建、订单修改、订单取消、订单付款确认、售后工单调取和物流追踪。
 涉及客户隐私数据时，优先完成身份验证。
 回答必须基于工具结果，不要编造订单、物流或工单信息。
 当用户要求"最近一次""最新"订单时，使用 get_customer_orders，并传入 limit=1。
@@ -638,6 +638,9 @@ class QwenMCPAgent:
             "cancel_order": (
                 lambda **kwargs: mcp_tool_service.cancel_order(self.db, **kwargs)
             ),
+            "confirm_payment": (
+                lambda **kwargs: mcp_tool_service.confirm_payment(self.db, **kwargs)
+            ),
             "search_products": (
                 lambda **kwargs: mcp_tool_service.search_products(self.db, **kwargs)
             ),
@@ -764,6 +767,21 @@ class QwenMCPAgent:
                         "properties": {
                             "order_code": {"type": "string", "description": "订单编号"},
                             "reason": {"type": "string", "description": "取消原因"},
+                        },
+                        "required": ["order_code"],
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "confirm_payment",
+                    "description": "确认订单付款。将订单状态从 pending 改为 paid。仅限待付款状态的订单。",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "order_code": {"type": "string", "description": "订单编号"},
+                            "payment_method": {"type": "string", "description": "付款方式，如支付宝、微信支付、银行卡"},
                         },
                         "required": ["order_code"],
                     },

@@ -364,6 +364,38 @@ def cancel_order(
     return {"success": True, "order": serialize_order(updated)}
 
 
+def confirm_payment(
+    db: Session,
+    order_code: str,
+    payment_method: Optional[str] = None,
+) -> dict:
+    from sqlalchemy import select as sa_select
+    stmt = sa_select(Order).where(Order.order_code == order_code)
+    order = db.scalar(stmt)
+    if order is None:
+        return {"success": False, "reason": "order not found", "order_code": order_code}
+
+    if order.order_status != "pending":
+        return {
+            "success": False,
+            "reason": f"订单状态为 {order.order_status}，非待付款状态无法确认付款",
+            "order_code": order_code,
+            "current_status": order.order_status,
+        }
+
+    remark_parts = []
+    if order.remark:
+        remark_parts.append(order.remark)
+    if payment_method:
+        remark_parts.append(f"付款方式：{payment_method}")
+    from app.schemas.order import OrderUpdate
+    updated = order_service.update_order(db, order, OrderUpdate(
+        order_status="paid",
+        remark="；".join(remark_parts) if remark_parts else None,
+    ))
+    return {"success": True, "order": serialize_order(updated)}
+
+
 def verify_customer(
     db: Session,
     customer_code: str,
