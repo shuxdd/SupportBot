@@ -28,7 +28,7 @@ class AgentConfig:
 
 SYSTEM_PROMPT = """
 你是电商客服智能辅助 Agent。
-你可以调用内部工具完成身份验证、订单查询、订单创建、订单修改、订单取消、售后工单调取和物流追踪。
+你可以调用内部工具完成身份验证、商品查询、订单查询、订单创建、订单修改、订单取消、售后工单调取和物流追踪。
 涉及客户隐私数据时，优先完成身份验证。
 回答必须基于工具结果，不要编造订单、物流或工单信息。
 当用户要求"最近一次""最新"订单时，使用 get_customer_orders，并传入 limit=1。
@@ -58,7 +58,7 @@ PLANNER_PROMPT = """
 3. Self-Consistency：你会被多次采样，输出要稳定、可执行、短。
 
 同时判断用户意图，从以下选项中选择一个：
-- order: 查询订单、物流、商品信息、创建新订单、修改订单、取消订单
+- order: 查询订单、物流、商品信息、商品搜索、创建新订单、修改订单、取消订单
 - ticket: 查询售后工单、投诉、维修进度
 - policy: 查询退货退款政策、保修政策、配送政策等规则
 - general: 综合查询，或无法明确归类的常规客服咨询
@@ -638,6 +638,12 @@ class QwenMCPAgent:
             "cancel_order": (
                 lambda **kwargs: mcp_tool_service.cancel_order(self.db, **kwargs)
             ),
+            "search_products": (
+                lambda **kwargs: mcp_tool_service.search_products(self.db, **kwargs)
+            ),
+            "get_product_details": (
+                lambda **kwargs: mcp_tool_service.get_product_details(self.db, **kwargs)
+            ),
             "get_customer_tickets": (
                 lambda **kwargs: mcp_tool_service.get_customer_tickets(self.db, **kwargs)
             ),
@@ -760,6 +766,35 @@ class QwenMCPAgent:
                             "reason": {"type": "string", "description": "取消原因"},
                         },
                         "required": ["order_code"],
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "search_products",
+                    "description": "搜索商品目录。可按关键词搜索商品名称，或按分类筛选（手机、iPad、耳机、配件）。用于回答用户关于商品价格、库存、规格等问题。",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "query": {"type": "string", "description": "搜索关键词，如商品名称或型号"},
+                            "category": {"type": "string", "description": "商品分类，如 手机、iPad、耳机、配件"},
+                            "limit": {"type": "integer", "description": "返回条数，默认5"},
+                        },
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "get_product_details",
+                    "description": "查询商品详情。通过商品编号获取完整信息，包括价格、库存、规格参数等。",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "product_code": {"type": "string", "description": "商品编号，如 P0001"},
+                        },
+                        "required": ["product_code"],
                     },
                 },
             },

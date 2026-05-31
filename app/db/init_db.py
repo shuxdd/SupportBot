@@ -9,6 +9,7 @@ from app.db.models import (
     MemoryPreference,
     Order,
     PolicyDocument,
+    Product,
     Ticket,
     UserProfile,
 )

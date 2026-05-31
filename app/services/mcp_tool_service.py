@@ -5,7 +5,7 @@ from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Customer, Order, Ticket
+from app.db.models import Customer, Order, Product, Ticket
 from app.schemas.order import OrderCreate
 from app.schemas.ticket import TicketCreate
 from app.services import (
@@ -13,6 +13,7 @@ from app.services import (
     identity_service,
     knowledge_base_service,
     order_service,
+    product_service,
     ticket_service,
 )
 
@@ -66,6 +67,48 @@ def serialize_ticket(ticket: Ticket) -> dict:
         "created_at": ticket.created_at.isoformat(),
         "updated_at": ticket.updated_at.isoformat(),
     }
+
+
+def serialize_product(product: Product) -> dict:
+    return {
+        "id": product.id,
+        "product_code": product.product_code,
+        "name": product.name,
+        "category": product.category,
+        "price": product.price,
+        "original_price": product.original_price,
+        "stock_quantity": product.stock_quantity,
+        "description": product.description,
+        "specs": product.specs,
+        "image_url": product.image_url,
+        "is_active": product.is_active,
+        "created_at": product.created_at.isoformat(),
+        "updated_at": product.updated_at.isoformat(),
+    }
+
+
+def search_products(
+    db: Session,
+    query: Optional[str] = None,
+    category: Optional[str] = None,
+    limit: int = 5,
+) -> dict:
+    products = product_service.search_products(db, query=query, category=category, limit=limit)
+    return {
+        "found": bool(products),
+        "count": len(products),
+        "products": [serialize_product(p) for p in products],
+    }
+
+
+def get_product_details(
+    db: Session,
+    product_code: str,
+) -> dict:
+    product = product_service.get_product_by_code(db, product_code)
+    if product is None:
+        return {"found": False, "reason": "product not found", "product_code": product_code}
+    return {"found": True, "product": serialize_product(product)}
 
 
 def get_customer_profile(
