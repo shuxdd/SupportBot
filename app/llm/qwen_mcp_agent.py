@@ -64,10 +64,18 @@ PLANNER_PROMPT = """
 - general: 综合查询，或无法明确归类的常规客服咨询
 - handoff: 明确要求转接人工客服、投诉上级、情绪激动要求找负责人
 
+同时判断用户当前情绪状态，从以下选项中选择一个：
+- neutral: 平静、正常咨询
+- confused: 困惑、不理解、需要引导
+- anxious: 焦虑、着急、担心（如催促、反复追问）
+- dissatisfied: 不满、失望（如抱怨服务、对结果不满意）
+- angry: 愤怒、激动（如言辞激烈、威胁投诉）
+
 仅输出 JSON，不要输出 markdown，不要解释：
 {
   "intent": "order|ticket|policy|general|handoff",
   "confidence": 0.0-1.0,
+  "emotion": "neutral|confused|anxious|dissatisfied|angry",
   "objective": "一句话目标",
   "need_identity_verification": true,
   "image_reasoning": false,
@@ -84,6 +92,11 @@ FINALIZER_PROMPT = """
 1. 只能使用已有工具结果和已知图片内容。
 2. 如果证据不足，明确指出不足。
 3. 直接给结论、依据和必要提醒，不暴露内部思维链。
+4. 根据执行计划中的"用户情绪"和"情绪应对策略"调整回答语气：
+   - 用户焦虑时：先安抚，给出明确预期
+   - 用户不满时：先表达歉意和理解，再给方案
+   - 用户愤怒时：真诚道歉，不争辩，优先给解决方案或建议转人工
+   - 用户困惑时：耐心解释，分步骤，用简单语言
 """.strip()
 
 MAX_TOOL_STEPS = 6
@@ -125,6 +138,7 @@ class QwenMCPAgent:
                 "objective": "基于用户问题规划查询与回答",
                 "need_identity_verification": False,
                 "image_reasoning": False,
+                "emotion": "neutral",
                 "tool_sequence": [],
                 "steps": ["解析问题", "按需调用工具", "整理结论"],
                 "final_answer_focus": ["直接回答问题", "标注依据和限制"],
@@ -328,6 +342,7 @@ class QwenMCPAgent:
             "objective": "基于用户问题规划查询与回答",
             "need_identity_verification": False,
             "image_reasoning": False,
+            "emotion": "neutral",
             "tool_sequence": [],
             "steps": ["解析问题", "按需调用工具", "整理结论"],
             "final_answer_focus": ["直接回答问题", "标注依据和限制"],
@@ -355,6 +370,17 @@ class QwenMCPAgent:
         best_intent = max(intent_votes, key=lambda k: intent_votes[k])
         best_confidence = intent_votes[best_intent] / len(candidates)
 
+        # 投票合并情绪：取最高严重度（宁可过度安抚也不要忽略不满）
+        EMOTION_SEVERITY = {"neutral": 0, "confused": 1, "anxious": 2, "dissatisfied": 3, "angry": 4}
+        best_emotion = "neutral"
+        best_severity = 0
+        for candidate in candidates:
+            emotion = candidate.get("emotion", "neutral")
+            severity = EMOTION_SEVERITY.get(emotion, 0)
+            if severity > best_severity:
+                best_severity = severity
+                best_emotion = emotion
+
         for candidate in candidates:
             for tool_name in candidate.get("tool_sequence", []):
                 if tool_name not in self.tools:
@@ -377,6 +403,7 @@ class QwenMCPAgent:
         return {
             "intent": best_intent,
             "confidence": round(best_confidence, 2),
+            "emotion": best_emotion,
             "objective": candidates[0].get("objective", "完成客户问题回答"),
             "need_identity_verification": verification_votes >= 2,
             "image_reasoning": has_images or image_votes >= 2,
@@ -385,21 +412,44 @@ class QwenMCPAgent:
             "final_answer_focus": merged_focus[:5] or ["直接回答问题", "说明依据与限制"],
         }
 
+    EMOTION_LABELS = {
+        "neutral": "正常",
+        "confused": "困惑",
+        "anxious": "焦虑/着急",
+        "dissatisfied": "不满/失望",
+        "angry": "愤怒/激动",
+    }
+
+    EMOTION_GUIDE = {
+        "neutral": "",
+        "confused": "用户可能不太理解，回答时耐心解释，多用简单易懂的语言，必要时分步骤说明。",
+        "anxious": "用户比较着急，优先给出明确的时间线和解决方案，语气要让人安心，避免推诿。",
+        "dissatisfied": "用户对服务不满，先表示理解和歉意，再积极提供解决方案或补偿，展现重视态度。",
+        "angry": "用户情绪激动，务必先真诚道歉、表达重视，不要争辩，优先给出解决方案或建议转人工。",
+    }
+
     def _format_execution_plan(
         self, execution_plan: Dict[str, Any], identity_verified: bool = False
     ) -> str:
         need_verify = execution_plan.get("need_identity_verification", False)
         if identity_verified:
             need_verify = False
-        return (
-            "内部执行计划（已做多候选一致性筛选）：\n"
-            f"- 目标：{execution_plan['objective']}\n"
-            f"- 是否优先验权：{'是' if need_verify else '否'}\n"
-            f"- 是否结合图片：{'是' if execution_plan['image_reasoning'] else '否'}\n"
-            f"- 推荐工具顺序：{', '.join(execution_plan['tool_sequence']) or '按需决定'}\n"
-            f"- 关键步骤：{'；'.join(execution_plan['steps'])}\n"
-            f"- 回答重点：{'；'.join(execution_plan['final_answer_focus'])}"
-        )
+        emotion = execution_plan.get("emotion", "neutral")
+        emotion_label = self.EMOTION_LABELS.get(emotion, "正常")
+        emotion_guide = self.EMOTION_GUIDE.get(emotion, "")
+        parts = [
+            "内部执行计划（已做多候选一致性筛选）：",
+            f"- 目标：{execution_plan['objective']}",
+            f"- 用户情绪：{emotion_label}",
+            f"- 是否优先验权：{'是' if need_verify else '否'}",
+            f"- 是否结合图片：{'是' if execution_plan['image_reasoning'] else '否'}",
+            f"- 推荐工具顺序：{', '.join(execution_plan['tool_sequence']) or '按需决定'}",
+            f"- 关键步骤：{'；'.join(execution_plan['steps'])}",
+            f"- 回答重点：{'；'.join(execution_plan['final_answer_focus'])}",
+        ]
+        if emotion_guide:
+            parts.append(f"- 情绪应对策略：{emotion_guide}")
+        return "\n".join(parts)
 
     def _finalize_answer(
         self,
