@@ -27,6 +27,41 @@ from app.services import (
 
 logger = logging.getLogger("uvicorn.error")
 
+EVENT_EXPIRY_DAYS = 90
+PROFILE_STALE_DAYS = 30
+
+
+def cleanup_expired_events(
+    db: Session,
+    customer_id: int,
+    max_age_days: int = EVENT_EXPIRY_DAYS,
+) -> int:
+    """删除超过 max_age_days 的记忆事件（业务事件和对话事件都清理）。返回删除条数。"""
+    cutoff = datetime.utcnow() - __import__("datetime").timedelta(days=max_age_days)
+    stmt = delete(MemoryEvent).where(
+        MemoryEvent.customer_id == customer_id,
+        MemoryEvent.event_time < cutoff,
+    )
+    result = db.execute(stmt)
+    deleted = result.rowcount
+    if deleted:
+        db.flush()
+        logger.info(
+            "Cleaned up %s expired memory events for customer_id=%s (older than %s days)",
+            deleted, customer_id, max_age_days,
+        )
+    return deleted
+
+
+def get_profile_staleness(profile: Optional[UserProfile]) -> Optional[str]:
+    """检查画像是否过期，返回提示文本或 None。"""
+    if profile is None or profile.refreshed_at is None:
+        return None
+    days_old = (datetime.utcnow() - profile.refreshed_at).total_seconds() / 86400
+    if days_old > PROFILE_STALE_DAYS:
+        return f"该画像已 {int(days_old)} 天未更新，信息可能不准确"
+    return None
+
 
 SERVICE_KEYWORDS = [
     "退款",
@@ -245,6 +280,7 @@ def refresh_business_memory(
     db: Session,
     customer: Customer,
 ) -> list[MemoryEvent]:
+    cleanup_expired_events(db, customer.id)
     events = _rebuild_business_memory_events(db, customer)
     db.commit()
     logger.info(
@@ -273,6 +309,7 @@ def refresh_conversation_memory(
     else:
         logger.info("LLM extraction failed or unavailable, falling back to keyword matching for customer_id=%s", customer.id)
 
+    cleanup_expired_events(db, customer.id)
     events = _rebuild_conversation_memory_events(db, customer, conversation_texts, extracted)
     profile = _upsert_user_profile(db, customer, conversation_texts, extracted.get("user_profile") if extracted else None)
     db.commit()

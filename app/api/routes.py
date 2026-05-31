@@ -256,6 +256,7 @@ def _build_memory_context(db: Session, customer, query: str) -> dict:
                 "profile_summary": user_profile.profile_summary,
                 "stable_preferences": user_profile.stable_preferences,
                 "preferred_topics": user_profile.preferred_topics,
+                "staleness_note": memory_service.get_profile_staleness(user_profile),
             }
             if user_profile is not None
             else None
@@ -1059,6 +1060,28 @@ def search_memory_events(
             for item in results
         ],
     )
+
+
+@router.post(
+    "/memory/cleanup",
+    tags=["Memory"],
+    summary="清理过期的长期记忆事件",
+    description="删除超过指定天数的记忆事件。默认清理 90 天前的事件。",
+)
+def cleanup_memory_events(
+    customer_id: int,
+    max_age_days: int = 90,
+    db: Session = Depends(get_db),
+) -> dict:
+    customer = customer_service.get_customer_by_id(db, customer_id)
+    if customer is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="customer not found",
+        )
+    deleted = memory_service.cleanup_expired_events(db, customer_id, max_age_days)
+    db.commit()
+    return {"customer_id": customer_id, "deleted": deleted, "max_age_days": max_age_days}
 
 
 @router.get(

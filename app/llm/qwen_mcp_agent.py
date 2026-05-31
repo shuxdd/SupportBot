@@ -534,12 +534,16 @@ class QwenMCPAgent:
             profile_summary = user_profile.get("profile_summary")
             stable_preferences = user_profile.get("stable_preferences")
             preferred_topics = user_profile.get("preferred_topics")
-            memory_lines.append(
+            staleness_note = user_profile.get("staleness_note")
+            profile_text = (
                 "长期用户画像：\n"
                 f"- 用户画像摘要：{profile_summary or '无'}\n"
                 f"- 稳定偏好：{stable_preferences or '无'}\n"
                 f"- 关注主题：{preferred_topics or '无'}"
             )
+            if staleness_note:
+                profile_text += f"\n- 注意：{staleness_note}"
+            memory_lines.append(profile_text)
 
         relevant_events = memory_context.get("relevant_events", [])
         if relevant_events:
