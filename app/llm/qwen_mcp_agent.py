@@ -466,6 +466,19 @@ class QwenMCPAgent:
                     parts.append(f"{role}: {content}{suffix}")
             memory_lines.append("对话上下文：\n" + "\n".join(parts))
 
+        recent_tool_outputs = memory_context.get("recent_tool_outputs")
+        if recent_tool_outputs:
+            tool_lines = []
+            for to in recent_tool_outputs:
+                name = to.get("tool_name", "unknown")
+                result = to.get("result", {})
+                if isinstance(result, dict):
+                    summary = json.dumps(result, ensure_ascii=False)[:300]
+                else:
+                    summary = str(result)[:300]
+                tool_lines.append(f"- {name}: {summary}")
+            memory_lines.append("最近工具调用结果（用于理解上下文指代）：\n" + "\n".join(tool_lines))
+
         user_profile = memory_context.get("user_profile")
         if user_profile:
             profile_summary = user_profile.get("profile_summary")

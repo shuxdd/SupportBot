@@ -30,6 +30,12 @@ def _ensure_columns() -> None:
                 text("ALTER TABLE conversation_memories ADD COLUMN multimodal_payload TEXT")
             )
 
+        # conversation_memories.tool_outputs
+        if "tool_outputs" not in conv_columns:
+            connection.execute(
+                text("ALTER TABLE conversation_memories ADD COLUMN tool_outputs TEXT")
+            )
+
         # conversation_memories.conversation_id
         if "conversation_id" not in conv_columns:
             connection.execute(

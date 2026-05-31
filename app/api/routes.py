@@ -227,6 +227,16 @@ def _build_memory_context(db: Session, customer, query: str) -> dict:
         if old_texts:
             memory_summary = memory_service.summarize_old_messages(old_texts)
 
+    # 提取最近一轮助手消息的工具输出
+    recent_tool_outputs = None
+    for mem in reversed(recent_memories):
+        if mem.role == "assistant" and mem.tool_outputs:
+            try:
+                recent_tool_outputs = json.loads(mem.tool_outputs)
+            except (json.JSONDecodeError, TypeError):
+                pass
+            break
+
     return {
         "customer_identity": {
             "customer_code": customer.customer_code,
@@ -250,6 +260,7 @@ def _build_memory_context(db: Session, customer, query: str) -> dict:
             if user_profile is not None
             else None
         ),
+        "recent_tool_outputs": recent_tool_outputs,
         "relevant_events": [
             {
                 "event_time": event.event_time.isoformat(),
@@ -554,6 +565,9 @@ def agent_query(
                 role="assistant",
                 content=result["answer"],
                 multimodal_payload=_build_assistant_multimodal_payload(result),
+                tool_outputs=json.dumps(result.get("tool_outputs", []), ensure_ascii=False)
+                if result.get("tool_outputs")
+                else None,
             ),
         )
         short_term_count = conversation_memory_service.count_conversation_memories(
@@ -687,6 +701,9 @@ async def agent_query_ws(websocket: WebSocket):
                     role="assistant",
                     content=result["answer"],
                     conversation_id=conversation_id,
+                    tool_outputs=json.dumps(result.get("tool_outputs", []), ensure_ascii=False)
+                    if result.get("tool_outputs")
+                    else None,
                 ),
             )
             if conversation_id:

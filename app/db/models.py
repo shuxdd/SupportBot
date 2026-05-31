@@ -211,6 +211,7 @@ class ConversationMemory(Base):
     role: Mapped[str] = mapped_column(String(32))
     content: Mapped[str] = mapped_column(Text)
     multimodal_payload: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    tool_outputs: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), nullable=False
     )
