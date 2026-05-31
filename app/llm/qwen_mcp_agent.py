@@ -28,8 +28,7 @@ class AgentConfig:
 
 SYSTEM_PROMPT = """
 你是电商客服智能辅助 Agent。
-你可以调用内部工具完成身份验证、商品查询、订单查询、订单创建、订单修改、订单取消、订单付款确认、售后工单调取和物流追踪。
-涉及客户隐私数据时，优先完成身份验证。
+你可以调用内部工具完成商品查询、订单查询、订单创建、订单修改、订单取消、订单付款确认、售后工单调取和物流追踪。
 回答必须基于工具结果，不要编造订单、物流或工单信息。
 当用户要求"最近一次""最新"订单时，使用 get_customer_orders，并传入 limit=1。
 不要臆造不存在的工具名称。
@@ -77,9 +76,8 @@ PLANNER_PROMPT = """
   "confidence": 0.0-1.0,
   "emotion": "neutral|confused|anxious|dissatisfied|angry",
   "objective": "一句话目标",
-  "need_identity_verification": true,
   "image_reasoning": false,
-  "tool_sequence": ["verify_customer_identity", "get_customer_orders"],
+  "tool_sequence": ["get_customer_orders"],
   "steps": ["步骤1", "步骤2"],
   "final_answer_focus": ["回答应覆盖的重点1", "重点2"]
 }
@@ -136,7 +134,6 @@ class QwenMCPAgent:
         else:
             execution_plan = {
                 "objective": "基于用户问题规划查询与回答",
-                "need_identity_verification": False,
                 "image_reasoning": False,
                 "emotion": "neutral",
                 "tool_sequence": [],
@@ -151,34 +148,10 @@ class QwenMCPAgent:
             and memory_context.get("customer_identity")
         )
 
-        # 已登录时覆盖执行计划中的验权标记
-        if identity_verified:
-            execution_plan["need_identity_verification"] = False
-            execution_plan["tool_sequence"] = [
-                t for t in execution_plan.get("tool_sequence", [])
-                if t != "verify_customer_identity"
-            ]
-
         active_tool_specs = self._tool_specs()
         active_tools = dict(self.tools)
-        if identity_verified:
-            active_tool_specs = [
-                s for s in active_tool_specs
-                if s["function"]["name"] != "verify_customer_identity"
-            ]
-            active_tools.pop("verify_customer_identity", None)
 
-        # 已登录时使用跳过验权的系统提示
         system_prompt = self.config.system_prompt
-        if identity_verified:
-            system_prompt = system_prompt.replace(
-                "涉及客户隐私数据时，优先完成身份验证。\n",
-                "用户已通过登录认证，直接使用已知身份查询，无需再次验证。\n",
-            )
-            system_prompt = system_prompt.replace(
-                "涉及客户隐私数据时，优先完成身份验证。",
-                "用户已通过登录认证，直接使用已知身份查询，无需再次验证。",
-            )
 
         messages: List[Dict[str, Any]] = [
             {"role": "system", "content": system_prompt},
@@ -340,7 +313,6 @@ class QwenMCPAgent:
                     pass
         return {
             "objective": "基于用户问题规划查询与回答",
-            "need_identity_verification": False,
             "image_reasoning": False,
             "emotion": "neutral",
             "tool_sequence": [],
@@ -353,9 +325,6 @@ class QwenMCPAgent:
         candidates: List[Dict[str, Any]],
         has_images: bool,
     ) -> Dict[str, Any]:
-        verification_votes = sum(
-            1 for candidate in candidates if candidate.get("need_identity_verification")
-        )
         image_votes = sum(1 for candidate in candidates if candidate.get("image_reasoning"))
         tool_scores: Dict[str, int] = {}
         merged_steps: List[str] = []
@@ -405,7 +374,6 @@ class QwenMCPAgent:
             "confidence": round(best_confidence, 2),
             "emotion": best_emotion,
             "objective": candidates[0].get("objective", "完成客户问题回答"),
-            "need_identity_verification": verification_votes >= 2,
             "image_reasoning": has_images or image_votes >= 2,
             "tool_sequence": ranked_tools,
             "steps": merged_steps[:5] or ["解析问题", "按需调用工具", "整理结论"],
@@ -431,9 +399,6 @@ class QwenMCPAgent:
     def _format_execution_plan(
         self, execution_plan: Dict[str, Any], identity_verified: bool = False
     ) -> str:
-        need_verify = execution_plan.get("need_identity_verification", False)
-        if identity_verified:
-            need_verify = False
         emotion = execution_plan.get("emotion", "neutral")
         emotion_label = self.EMOTION_LABELS.get(emotion, "正常")
         emotion_guide = self.EMOTION_GUIDE.get(emotion, "")
@@ -441,7 +406,6 @@ class QwenMCPAgent:
             "内部执行计划（已做多候选一致性筛选）：",
             f"- 目标：{execution_plan['objective']}",
             f"- 用户情绪：{emotion_label}",
-            f"- 是否优先验权：{'是' if need_verify else '否'}",
             f"- 是否结合图片：{'是' if execution_plan['image_reasoning'] else '否'}",
             f"- 推荐工具顺序：{', '.join(execution_plan['tool_sequence']) or '按需决定'}",
             f"- 关键步骤：{'；'.join(execution_plan['steps'])}",
@@ -620,9 +584,6 @@ class QwenMCPAgent:
 
     def _build_tool_registry(self) -> Dict[str, ToolHandler]:
         all_tools = {
-            "verify_customer_identity": (
-                lambda **kwargs: mcp_tool_service.verify_customer(self.db, **kwargs)
-            ),
             "get_customer_profile": (
                 lambda **kwargs: mcp_tool_service.get_customer_profile(self.db, **kwargs)
             ),
@@ -666,22 +627,6 @@ class QwenMCPAgent:
 
     def _tool_specs(self) -> List[Dict[str, Any]]:
         all_specs = [
-            {
-                "type": "function",
-                "function": {
-                    "name": "verify_customer_identity",
-                    "description": "校验客户身份，可通过 customer_code 搭配 phone 或 email 验证。",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "customer_code": {"type": "string"},
-                            "phone": {"type": "string"},
-                            "email": {"type": "string"},
-                        },
-                        "required": ["customer_code"],
-                    },
-                },
-            },
             {
                 "type": "function",
                 "function": {
@@ -865,7 +810,7 @@ class QwenMCPAgent:
                 "type": "function",
                 "function": {
                     "name": "transfer_to_human",
-                    "description": "转接人工客服。当身份验证多次失败、无法回答用户问题、或检测到用户情绪激动时调用。",
+                    "description": "转接人工客服。当无法回答用户问题、或检测到用户情绪激动时调用。",
                     "parameters": {
                         "type": "object",
                         "properties": {

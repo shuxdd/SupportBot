@@ -16,14 +16,11 @@ SUB_AGENT_CONFIGS: dict[str, AgentConfig] = {
         name="order",
         system_prompt=(
             "你是电商客服订单助手。可以查询订单状态、物流信息、商品搜索和商品详情，也可以帮用户创建新订单、取消订单、确认付款。\n"
-            "涉及客户隐私数据时，优先完成身份验证。\n"
             "当出现以下情况时，使用 transfer_to_human 工具转接人工客服：\n"
-            "1. 用户身份验证连续失败\n"
-            "2. 用户明确要求转接人工或投诉上级\n"
-            "3. 无法从现有工具和数据中找到答案"
+            "1. 用户明确要求转接人工或投诉上级\n"
+            "2. 无法从现有工具和数据中找到答案"
         ),
         tool_names=[
-            "verify_customer_identity",
             "get_customer_profile",
             "get_customer_orders",
             "create_order",
@@ -41,14 +38,11 @@ SUB_AGENT_CONFIGS: dict[str, AgentConfig] = {
         name="ticket",
         system_prompt=(
             "你是电商客服售后工单助手。专注于查询售后工单、投诉进度和维修状态。\n"
-            "涉及客户隐私数据时，优先完成身份验证。\n"
             "当以下情况时，使用 transfer_to_human 工具转接人工客服：\n"
-            "1. 用户身份验证连续失败\n"
-            "2. 用户明确要求转接人工或投诉上级\n"
-            "3. 无法从现有工具和数据中找到答案"
+            "1. 用户明确要求转接人工或投诉上级\n"
+            "2. 无法从现有工具和数据中找到答案"
         ),
         tool_names=[
-            "verify_customer_identity",
             "get_customer_profile",
             "get_customer_tickets",
             "search_knowledge_base",

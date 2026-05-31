@@ -433,20 +433,6 @@ def confirm_payment(
     return {"success": True, "order": serialize_order(updated)}
 
 
-def verify_customer(
-    db: Session,
-    customer_code: str,
-    phone: Optional[str] = None,
-    email: Optional[str] = None,
-) -> dict:
-    return identity_service.verify_customer_identity(
-        db,
-        customer_code=customer_code,
-        phone=phone,
-        email=email,
-    )
-
-
 def _resolve_customer(
     db: Session,
     customer_id: Optional[int] = None,

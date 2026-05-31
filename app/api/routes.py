@@ -153,21 +153,7 @@ def _resolve_customer_from_agent_result(
     result: dict,
 ):
     for tool_output in result.get("tool_outputs", []):
-        tool_name = tool_output.get("tool_name")
         tool_result = tool_output.get("result", {})
-
-        if tool_name == "verify_customer_identity" and tool_result.get("verified"):
-            customer_data = tool_result.get("customer", {})
-            customer_id = customer_data.get("id")
-            if customer_id is not None:
-                customer = customer_service.get_customer_by_id(db, customer_id)
-                if customer is not None:
-                    return customer
-            customer_code = customer_data.get("customer_code")
-            if customer_code:
-                customer = customer_service.get_customer_by_code(db, customer_code)
-                if customer is not None:
-                    return customer
 
         customer_data = tool_result.get("customer")
         if isinstance(customer_data, dict):
