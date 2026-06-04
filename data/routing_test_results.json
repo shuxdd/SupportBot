@@ -1,0 +1,352 @@
+[
+  {
+    "query": "我上个月买的那个耳机到哪了",
+    "expected": "order",
+    "predicted": "order",
+    "confidence": 0.99,
+    "correct": true
+  },
+  {
+    "query": "帮我查一下订单号 ORD20260501001 的物流信息",
+    "expected": "order",
+    "predicted": "order",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "有没有蓝牙音箱推荐",
+    "expected": "order",
+    "predicted": "order",
+    "confidence": 0.93,
+    "correct": true
+  },
+  {
+    "query": "我想买一台笔记本电脑，有什么优惠活动吗",
+    "expected": "order",
+    "predicted": "order",
+    "confidence": 0.95,
+    "correct": true
+  },
+  {
+    "query": "帮我取消订单 ORD20260501003",
+    "expected": "order",
+    "predicted": "order",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "我的订单付款了但是显示待支付",
+    "expected": "order",
+    "predicted": "order",
+    "confidence": 0.98,
+    "correct": true
+  },
+  {
+    "query": "这个商品能改一下收货地址吗",
+    "expected": "order",
+    "predicted": "order",
+    "confidence": 0.98,
+    "correct": true
+  },
+  {
+    "query": "我想查一下最近下了几单",
+    "expected": "order",
+    "predicted": "order",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "帮我看看 P0003 这个商品的详细信息",
+    "expected": "order",
+    "predicted": "order",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "我的快递显示已签收但我没收到",
+    "expected": "order",
+    "predicted": "order",
+    "confidence": 0.97,
+    "correct": true
+  },
+  {
+    "query": "订单里的商品能换一个颜色吗",
+    "expected": "order",
+    "predicted": "order",
+    "confidence": 0.97,
+    "correct": true
+  },
+  {
+    "query": "帮我看下 C0001 这个客户的订单",
+    "expected": "order",
+    "predicted": "order",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "我的售后工单处理到哪一步了",
+    "expected": "ticket",
+    "predicted": "ticket",
+    "confidence": 0.99,
+    "correct": true
+  },
+  {
+    "query": "上次投诉的问题还没解决，帮我查一下进度",
+    "expected": "ticket",
+    "predicted": "ticket",
+    "confidence": 0.98,
+    "correct": true
+  },
+  {
+    "query": "我的手机维修好了吗",
+    "expected": "ticket",
+    "predicted": "ticket",
+    "confidence": 0.98,
+    "correct": true
+  },
+  {
+    "query": "帮我查一下 C0002 的售后工单",
+    "expected": "ticket",
+    "predicted": "ticket",
+    "confidence": 0.99,
+    "correct": true
+  },
+  {
+    "query": "我要投诉上次客服态度差",
+    "expected": "ticket",
+    "predicted": "ticket",
+    "confidence": 0.95,
+    "correct": true
+  },
+  {
+    "query": "我申请退货三天了还没人处理",
+    "expected": "ticket",
+    "predicted": "ticket",
+    "confidence": 0.99,
+    "correct": true
+  },
+  {
+    "query": "维修单号 HF20260501ABC 的处理结果是什么",
+    "expected": "ticket",
+    "predicted": "ticket",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "我的换货申请通过了吗",
+    "expected": "ticket",
+    "predicted": "ticket",
+    "confidence": 0.98,
+    "correct": true
+  },
+  {
+    "query": "之前提交的售后申请能帮我催一下吗",
+    "expected": "ticket",
+    "predicted": "ticket",
+    "confidence": 0.99,
+    "correct": true
+  },
+  {
+    "query": "产品有质量问题，售后进度怎么查",
+    "expected": "ticket",
+    "predicted": "ticket",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "你们的退货政策是什么",
+    "expected": "policy",
+    "predicted": "policy",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "买了七天之内可以无理由退货吗",
+    "expected": "policy",
+    "predicted": "policy",
+    "confidence": 0.99,
+    "correct": true
+  },
+  {
+    "query": "保修期是多久",
+    "expected": "policy",
+    "predicted": "policy",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "运费险怎么用",
+    "expected": "policy",
+    "predicted": "policy",
+    "confidence": 0.96,
+    "correct": true
+  },
+  {
+    "query": "发票怎么开",
+    "expected": "policy",
+    "predicted": "policy",
+    "confidence": 0.93,
+    "correct": true
+  },
+  {
+    "query": "退款一般几天到账",
+    "expected": "policy",
+    "predicted": "policy",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "质量问题退货谁承担运费",
+    "expected": "policy",
+    "predicted": "policy",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "会员有什么权益",
+    "expected": "policy",
+    "predicted": "policy",
+    "confidence": 0.99,
+    "correct": true
+  },
+  {
+    "query": "你们发什么快递",
+    "expected": "policy",
+    "predicted": "policy",
+    "confidence": 0.92,
+    "correct": true
+  },
+  {
+    "query": "保修期内人为损坏能免费修吗",
+    "expected": "policy",
+    "predicted": "policy",
+    "confidence": 0.99,
+    "correct": true
+  },
+  {
+    "query": "用优惠券买的东西退货怎么退",
+    "expected": "policy",
+    "predicted": "policy",
+    "confidence": 0.95,
+    "correct": true
+  },
+  {
+    "query": "取消订单后多久退款到账",
+    "expected": "policy",
+    "predicted": "policy",
+    "confidence": 0.98,
+    "correct": true
+  },
+  {
+    "query": "你好",
+    "expected": "general",
+    "predicted": "general",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "你们客服上班时间是几点",
+    "expected": "general",
+    "predicted": "general",
+    "confidence": 0.98,
+    "correct": true
+  },
+  {
+    "query": "今天天气真好啊",
+    "expected": "general",
+    "predicted": "general",
+    "confidence": 0.99,
+    "correct": true
+  },
+  {
+    "query": "你能帮我做什么",
+    "expected": "general",
+    "predicted": "general",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "你们公司在哪里",
+    "expected": "general",
+    "predicted": "general",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "我就是随便看看",
+    "expected": "general",
+    "predicted": "general",
+    "confidence": 0.95,
+    "correct": true
+  },
+  {
+    "query": "谢谢你的帮助",
+    "expected": "general",
+    "predicted": "general",
+    "confidence": 0.99,
+    "correct": true
+  },
+  {
+    "query": "你是机器人还是真人",
+    "expected": "general",
+    "predicted": "general",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "有没有什么活动推荐",
+    "expected": "general",
+    "predicted": "general",
+    "confidence": 0.9,
+    "correct": true
+  },
+  {
+    "query": "我想了解一下你们的品牌故事",
+    "expected": "general",
+    "predicted": "general",
+    "confidence": 0.99,
+    "correct": true
+  },
+  {
+    "query": "转人工",
+    "expected": "handoff",
+    "predicted": "handoff",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "我要找你们经理",
+    "expected": "handoff",
+    "predicted": "handoff",
+    "confidence": 0.99,
+    "correct": true
+  },
+  {
+    "query": "让真人客服来跟我说",
+    "expected": "handoff",
+    "predicted": "handoff",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "你解决不了，叫你们领导来",
+    "expected": "handoff",
+    "predicted": "handoff",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "我要投诉到消费者协会，找你们负责人",
+    "expected": "handoff",
+    "predicted": "handoff",
+    "confidence": 1.0,
+    "correct": true
+  },
+  {
+    "query": "别跟我说这些，我要转人工客服",
+    "expected": "handoff",
+    "predicted": "handoff",
+    "confidence": 1.0,
+    "correct": true
+  }
+]

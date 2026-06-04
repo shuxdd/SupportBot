@@ -1,0 +1,338 @@
+[
+  {
+    "query": "你好",
+    "ttft_ms": 32937.9,
+    "events": [
+      {
+        "type": "status",
+        "elapsed_ms": 31.2
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 21468.8
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 21468.9
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 26256.9
+      },
+      {
+        "type": "answer_token",
+        "elapsed_ms": 32937.9
+      }
+    ]
+  },
+  {
+    "query": "你们的退货政策是什么",
+    "ttft_ms": 48766.9,
+    "events": [
+      {
+        "type": "status",
+        "elapsed_ms": 15.1
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 15584.2
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 15584.3
+      },
+      {
+        "type": "tool_call",
+        "elapsed_ms": 17249.8
+      },
+      {
+        "type": "tool_result",
+        "elapsed_ms": 17256.8
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 25298.1
+      },
+      {
+        "type": "answer_token",
+        "elapsed_ms": 48766.9
+      }
+    ]
+  },
+  {
+    "query": "退款一般几天到账",
+    "ttft_ms": 58695.9,
+    "events": [
+      {
+        "type": "status",
+        "elapsed_ms": 15.9
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 29550.6
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 29550.6
+      },
+      {
+        "type": "tool_call",
+        "elapsed_ms": 32038.6
+      },
+      {
+        "type": "tool_result",
+        "elapsed_ms": 32044.3
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 39378.5
+      },
+      {
+        "type": "answer_token",
+        "elapsed_ms": 58695.9
+      }
+    ]
+  },
+  {
+    "query": "保修期是多久",
+    "ttft_ms": 59601.6,
+    "events": [
+      {
+        "type": "status",
+        "elapsed_ms": 20.6
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 21872.0
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 21872.0
+      },
+      {
+        "type": "tool_call",
+        "elapsed_ms": 25143.5
+      },
+      {
+        "type": "tool_result",
+        "elapsed_ms": 25151.9
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 34736.8
+      },
+      {
+        "type": "answer_token",
+        "elapsed_ms": 59601.6
+      }
+    ]
+  },
+  {
+    "query": "帮我看看有什么蓝牙耳机",
+    "ttft_ms": 56143.8,
+    "events": [
+      {
+        "type": "status",
+        "elapsed_ms": 17.8
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 21731.0
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 21731.0
+      },
+      {
+        "type": "tool_call",
+        "elapsed_ms": 24165.6
+      },
+      {
+        "type": "tool_result",
+        "elapsed_ms": 24179.5
+      },
+      {
+        "type": "tool_call",
+        "elapsed_ms": 25943.3
+      },
+      {
+        "type": "tool_result",
+        "elapsed_ms": 25957.9
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 36253.7
+      },
+      {
+        "type": "answer_token",
+        "elapsed_ms": 56143.8
+      }
+    ]
+  },
+  {
+    "query": "配送范围包括哪些地区",
+    "ttft_ms": 71943.5,
+    "events": [
+      {
+        "type": "status",
+        "elapsed_ms": 16.8
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 25238.9
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 25238.9
+      },
+      {
+        "type": "tool_call",
+        "elapsed_ms": 28313.4
+      },
+      {
+        "type": "tool_result",
+        "elapsed_ms": 28319.6
+      },
+      {
+        "type": "tool_call",
+        "elapsed_ms": 32009.2
+      },
+      {
+        "type": "tool_result",
+        "elapsed_ms": 32014.8
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 39902.9
+      },
+      {
+        "type": "answer_token",
+        "elapsed_ms": 71943.5
+      }
+    ]
+  },
+  {
+    "query": "你们支持哪些支付方式",
+    "ttft_ms": 60631.6,
+    "events": [
+      {
+        "type": "status",
+        "elapsed_ms": 11.3
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 26996.0
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 26996.1
+      },
+      {
+        "type": "tool_call",
+        "elapsed_ms": 32476.8
+      },
+      {
+        "type": "tool_result",
+        "elapsed_ms": 32482.6
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 42816.6
+      },
+      {
+        "type": "answer_token",
+        "elapsed_ms": 60631.6
+      }
+    ]
+  },
+  {
+    "query": "发票怎么开",
+    "ttft_ms": 68742.4,
+    "events": [
+      {
+        "type": "status",
+        "elapsed_ms": 19.1
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 34273.2
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 34273.3
+      },
+      {
+        "type": "tool_call",
+        "elapsed_ms": 37667.8
+      },
+      {
+        "type": "tool_result",
+        "elapsed_ms": 37672.7
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 42904.1
+      },
+      {
+        "type": "answer_token",
+        "elapsed_ms": 68742.4
+      }
+    ]
+  },
+  {
+    "query": "会员有什么权益",
+    "ttft_ms": 57828.0,
+    "events": [
+      {
+        "type": "status",
+        "elapsed_ms": 20.4
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 21565.2
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 21565.2
+      },
+      {
+        "type": "tool_call",
+        "elapsed_ms": 25892.9
+      },
+      {
+        "type": "tool_result",
+        "elapsed_ms": 25899.3
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 34426.0
+      },
+      {
+        "type": "answer_token",
+        "elapsed_ms": 57828.0
+      }
+    ]
+  },
+  {
+    "query": "怎么联系人工客服",
+    "ttft_ms": 75881.3,
+    "events": [
+      {
+        "type": "status",
+        "elapsed_ms": 24.3
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 75355.0
+      },
+      {
+        "type": "status",
+        "elapsed_ms": 75355.0
+      },
+      {
+        "type": "error",
+        "elapsed_ms": 75881.3
+      }
+    ]
+  }
+]

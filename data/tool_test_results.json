@@ -1,0 +1,271 @@
+[
+  {
+    "query": "帮我取消订单 ORD20260501003",
+    "desc": "取消指定订单",
+    "level": "easy",
+    "expected_tools": [
+      "cancel_order"
+    ],
+    "actual_tools": [
+      "cancel_order"
+    ],
+    "intent": "order",
+    "correct": true,
+    "elapsed": 57.08
+  },
+  {
+    "query": "帮我查一下订单号 ORD20260501001 的物流信息",
+    "desc": "查指定订单物流",
+    "level": "easy",
+    "expected_tools": [
+      "track_shipment"
+    ],
+    "actual_tools": [
+      "track_shipment"
+    ],
+    "intent": "order",
+    "correct": true,
+    "elapsed": 63.01
+  },
+  {
+    "query": "帮我看下 C0001 最近的订单",
+    "desc": "查客户订单列表",
+    "level": "easy",
+    "expected_tools": [
+      "get_customer_orders"
+    ],
+    "actual_tools": [
+      "get_customer_orders"
+    ],
+    "intent": "order",
+    "correct": true,
+    "elapsed": 80.37
+  },
+  {
+    "query": "有没有蓝牙音箱",
+    "desc": "商品搜索",
+    "level": "easy",
+    "expected_tools": [
+      "search_products"
+    ],
+    "actual_tools": [
+      "search_products"
+    ],
+    "intent": "order",
+    "correct": true,
+    "elapsed": 58.09
+  },
+  {
+    "query": "帮我看看 P0003 这个商品的详细信息",
+    "desc": "查商品详情",
+    "level": "easy",
+    "expected_tools": [
+      "get_product_details"
+    ],
+    "actual_tools": [
+      "get_product_details"
+    ],
+    "intent": "order",
+    "correct": true,
+    "elapsed": 60.38
+  },
+  {
+    "query": "你们的退货政策是什么",
+    "desc": "政策问答-退货",
+    "level": "easy",
+    "expected_tools": [
+      "search_knowledge_base"
+    ],
+    "actual_tools": [
+      "search_knowledge_base"
+    ],
+    "intent": "policy",
+    "correct": true,
+    "elapsed": 89.05
+  },
+  {
+    "query": "帮我看下 C0002 的售后工单",
+    "desc": "查客户工单",
+    "level": "easy",
+    "expected_tools": [
+      "get_customer_tickets"
+    ],
+    "actual_tools": [],
+    "intent": "ticket",
+    "correct": false,
+    "elapsed": 70.34
+  },
+  {
+    "query": "我上个月买的那个耳机到哪了",
+    "desc": "自然语言查订单（无订单号）",
+    "level": "medium",
+    "expected_tools": [
+      "get_customer_orders"
+    ],
+    "actual_tools": [],
+    "intent": "order",
+    "correct": false,
+    "elapsed": 63.35
+  },
+  {
+    "query": "我的订单付款了但是显示待支付，帮我确认一下",
+    "desc": "查订单 + 确认支付",
+    "level": "medium",
+    "expected_tools": [
+      "confirm_payment",
+      "get_customer_orders"
+    ],
+    "actual_tools": [],
+    "intent": "order",
+    "correct": false,
+    "elapsed": 78.35
+  },
+  {
+    "query": "我想买一台笔记本电脑，有什么推荐的",
+    "desc": "自然语言商品搜索",
+    "level": "medium",
+    "expected_tools": [
+      "search_products"
+    ],
+    "actual_tools": [
+      "search_products",
+      "search_products",
+      "search_products"
+    ],
+    "intent": "order",
+    "correct": true,
+    "elapsed": 82.49
+  },
+  {
+    "query": "退款一般几天到账",
+    "desc": "政策问答-退款时效",
+    "level": "medium",
+    "expected_tools": [
+      "search_knowledge_base"
+    ],
+    "actual_tools": [
+      "search_knowledge_base"
+    ],
+    "intent": "policy",
+    "correct": true,
+    "elapsed": 49.13
+  },
+  {
+    "query": "我的手机维修好了吗，帮我催一下",
+    "desc": "查工单 + 催促（可能转人工）",
+    "level": "medium",
+    "expected_tools": [
+      "get_customer_tickets"
+    ],
+    "actual_tools": [],
+    "intent": "ticket",
+    "correct": false,
+    "elapsed": 52.63
+  },
+  {
+    "query": "这个商品能改一下收货地址吗",
+    "desc": "修改地址（需先查订单）",
+    "level": "medium",
+    "expected_tools": [
+      "get_customer_orders"
+    ],
+    "actual_tools": [],
+    "intent": "order",
+    "correct": false,
+    "elapsed": 51.58
+  },
+  {
+    "query": "转人工",
+    "desc": "直接转人工",
+    "level": "medium",
+    "expected_tools": [
+      "transfer_to_human"
+    ],
+    "actual_tools": [
+      "transfer_to_human"
+    ],
+    "intent": "handoff",
+    "correct": true,
+    "elapsed": 21.74
+  },
+  {
+    "query": "帮我看下 C0001 最近的订单，如果有退款中的帮我查下退款政策",
+    "desc": "复合任务：查订单 + 条件查政策",
+    "level": "hard",
+    "expected_tools": [
+      "get_customer_orders"
+    ],
+    "actual_tools": [
+      "get_customer_orders"
+    ],
+    "intent": "general",
+    "correct": true,
+    "elapsed": 76.94
+  },
+  {
+    "query": "我之前买的那个有问题，想退货",
+    "desc": "模糊指代 + 退货意图",
+    "level": "hard",
+    "expected_tools": [
+      "get_customer_orders"
+    ],
+    "actual_tools": [],
+    "intent": "ticket",
+    "correct": false,
+    "elapsed": 67.98
+  },
+  {
+    "query": "帮我查一下 HF20260501ABC 的处理结果，顺便看看保修政策",
+    "desc": "双工具：查工单 + 查政策",
+    "level": "hard",
+    "expected_tools": [
+      "get_customer_tickets",
+      "search_knowledge_base"
+    ],
+    "actual_tools": [
+      "search_knowledge_base"
+    ],
+    "intent": "general",
+    "correct": false,
+    "elapsed": 103.18
+  },
+  {
+    "query": "我要投诉，上次买的东西质量差，售后也没人管",
+    "desc": "投诉场景（可能转人工）",
+    "level": "hard",
+    "expected_tools": [
+      "get_customer_tickets"
+    ],
+    "actual_tools": [],
+    "intent": "ticket",
+    "correct": false,
+    "elapsed": 73.08
+  },
+  {
+    "query": "帮我看看 P0005 这个商品，如果不错就帮我下一单",
+    "desc": "多步：查商品 + 创建订单",
+    "level": "hard",
+    "expected_tools": [
+      "create_order",
+      "get_product_details"
+    ],
+    "actual_tools": [
+      "get_product_details"
+    ],
+    "intent": "order",
+    "correct": false,
+    "elapsed": 73.76
+  },
+  {
+    "query": "我的那个订单怎么样了，上次说发货了但一直没收到",
+    "desc": "模糊指代 + 物流查询",
+    "level": "hard",
+    "expected_tools": [
+      "get_customer_orders"
+    ],
+    "actual_tools": [],
+    "intent": "order",
+    "correct": false,
+    "elapsed": 56.32
+  }
+]
