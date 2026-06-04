@@ -102,6 +102,8 @@ graph TB
 | 知识库问答 | FAISS + DashScope Embedding 实现政策文档语义检索 |
 | 通知系统 | 订单状态变更、付款确认自动推送通知 |
 | 流式输出 | WebSocket 实时返回 Agent 思考过程和工具调用日志 |
+| 快速通道 | 简单查询（问候/感谢等）跳过规划和工具决策，直接流式输出 |
+| 容错机制 | LLM 请求限流、熔断自动恢复、模型动态降级，保障服务高可用 |
 | 图片理解 | 支持上传图片进行图文问答 |
 | 语音播报 | CosyVoice TTS，支持多种音色 |
 
@@ -136,6 +138,12 @@ QWEN_TTS_MODEL="cosyvoice-v3-flash"
 QWEN_TTS_VOICE="longanyang"
 QWEN_EMBEDDING_MODEL="text-embedding-v3"
 QWEN_EMBEDDING_DIMENSIONS="1024"
+
+# 容错配置（可选）
+QWEN_FALLBACK_MODELS="qwen-plus,qwen-turbo"
+LLM_MAX_CONCURRENT=10
+LLM_CIRCUIT_BREAKER_THRESHOLD=5
+LLM_CIRCUIT_BREAKER_COOLDOWN=60
 ```
 
 ### 3. 启动数据库
@@ -190,6 +198,7 @@ app/
     qwen_client.py           # Qwen API 封装
     qwen_mcp_agent.py        # Agent 核心（规划、工具调用、流式输出）
     agent_orchestrator.py    # 编排器（意图分发 + 子 Agent 配置）
+    resilience.py            # 容错层（限流/熔断/模型降级）
     qwen_speech_client.py    # TTS 语音合成
   services/
     mcp_tool_service.py      # 12 个 MCP 工具实现
@@ -205,6 +214,10 @@ app/
   static/                    # 前端页面（login.html, chat.html）
 scripts/
   seed_demo_data.sql         # 演示数据（8 客户、订单、工单、商品、政策文档）
+  test_routing_accuracy.py   # 意图路由准确率测试
+  test_tool_accuracy.py      # 工具调用正确率测试
+  test_ttft.py               # WebSocket 首字延迟测试
+  test_ambiguous.py          # 模糊意图测试
 docker-compose.yml           # PostgreSQL 容器
 requirements.txt             # Python 依赖
 ```
