@@ -603,6 +603,9 @@ async def agent_query_ws(websocket: WebSocket):
         conversation_id = data.get("conversation_id")
         original_message = data.get("original_message") or query
 
+        # 立即推送状态，降低用户感知延迟
+        await websocket.send_json({"type": "status", "stage": "received"})
+
         pre_resolved = None
         if token:
             from app.services.auth_service import decode_access_token

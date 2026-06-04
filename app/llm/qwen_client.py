@@ -1,11 +1,13 @@
-# 作者：小红书@人间清醒的李某人
-
 import json
+import logging
 import os
 from typing import Any, Callable, Dict, Generator, List, Optional
 
 from openai import OpenAI
 
+from app.llm.resilience import RateLimiter, ResilientLLMClient
+
+logger = logging.getLogger("uvicorn.error")
 
 DEFAULT_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
 DEFAULT_MODEL = "qwen-vl-plus-latest"
@@ -28,6 +30,22 @@ class QwenClient:
             base_url=base_url or os.getenv("QWEN_BASE_URL", DEFAULT_BASE_URL),
         )
 
+        # 容错层：限流 + 熔断 + 模型 fallback
+        fallback_str = os.getenv("QWEN_FALLBACK_MODELS", "")
+        fallback_models = [m.strip() for m in fallback_str.split(",") if m.strip()]
+        max_concurrent = int(os.getenv("LLM_MAX_CONCURRENT", "10"))
+        cb_threshold = int(os.getenv("LLM_CIRCUIT_BREAKER_THRESHOLD", "5"))
+        cb_cooldown = float(os.getenv("LLM_CIRCUIT_BREAKER_COOLDOWN", "60"))
+
+        self._resilient = ResilientLLMClient(
+            openai_client=self.client,
+            primary_model=self.model,
+            fallback_models=fallback_models,
+            rate_limiter=RateLimiter(max_concurrent),
+            circuit_breaker_threshold=cb_threshold,
+            circuit_breaker_cooldown=cb_cooldown,
+        )
+
     def complete_with_tools(
         self,
         messages: List[Dict[str, Any]],
@@ -35,8 +53,48 @@ class QwenClient:
         tool_choice: str = "auto",
         temperature: float = 0,
     ) -> Dict[str, Any]:
+        return self._resilient.call_with_tools(
+            self._raw_complete_with_tools,
+            messages=messages,
+            tools=tools,
+            tool_choice=tool_choice,
+            temperature=temperature,
+        )
+
+    def complete(
+        self,
+        messages: List[Dict[str, Any]],
+        temperature: float = 0,
+    ) -> Dict[str, Any]:
+        return self._resilient.call(
+            self._raw_complete,
+            messages=messages,
+            temperature=temperature,
+        )
+
+    def complete_stream(
+        self,
+        messages: List[Dict[str, Any]],
+        temperature: float = 0,
+    ) -> Generator[str, None, None]:
+        yield from self._resilient.call_stream(
+            self._raw_complete_stream,
+            messages=messages,
+            temperature=temperature,
+        )
+
+    # ---- 原始 API 调用（不含容错） ----
+
+    def _raw_complete_with_tools(
+        self,
+        model: str,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        tool_choice: str = "auto",
+        temperature: float = 0,
+    ) -> Dict[str, Any]:
         response = self.client.chat.completions.create(
-            model=self.model,
+            model=model,
             messages=messages,
             tools=tools,
             tool_choice=tool_choice,
@@ -71,13 +129,14 @@ class QwenClient:
             "raw_response": response.model_dump(),
         }
 
-    def complete(
+    def _raw_complete(
         self,
+        model: str,
         messages: List[Dict[str, Any]],
         temperature: float = 0,
     ) -> Dict[str, Any]:
         response = self.client.chat.completions.create(
-            model=self.model,
+            model=model,
             messages=messages,
             temperature=temperature,
         )
@@ -87,13 +146,14 @@ class QwenClient:
             "raw_response": response.model_dump(),
         }
 
-    def complete_stream(
+    def _raw_complete_stream(
         self,
+        model: str,
         messages: List[Dict[str, Any]],
         temperature: float = 0,
     ) -> Generator[str, None, None]:
         stream = self.client.chat.completions.create(
-            model=self.model,
+            model=model,
             messages=messages,
             temperature=temperature,
             stream=True,

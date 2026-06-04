@@ -11,6 +11,16 @@ from app.services import mcp_tool_service
 
 logger = logging.getLogger("uvicorn.error")
 
+# 快速通道：匹配后跳过规划+工具决策，直接流式输出
+FAST_TRACK_PATTERN = re.compile(
+    r"^(你好|hi|hello|嗨|哈喽|在吗|在不在|hey|"
+    r"谢谢|感谢|多谢|thanks|thank you|"
+    r"好的|嗯|哦|知道了|ok|OK|收到|明白|了解|"
+    r"再见|拜拜|bye|88|晚安|早安|早上好|下午好|晚上好)"
+    r"[\s!！。.~～]*$",
+    re.IGNORECASE,
+)
+
 SUB_AGENT_CONFIGS: dict[str, AgentConfig] = {
     "order": AgentConfig(
         name="order",
@@ -78,6 +88,12 @@ class AgentOrchestrator:
         progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
         stream_callback: Optional[Callable[[str], None]] = None,
     ) -> Dict[str, Any]:
+        # 快速通道：简单查询跳过规划+工具决策
+        if not images and FAST_TRACK_PATTERN.match(user_query.strip()):
+            fast_result = self._try_fast_track(user_query, memory_context, progress_callback, stream_callback)
+            if fast_result is not None:
+                return fast_result
+
         if progress_callback:
             progress_callback({"type": "status", "stage": "planning"})
 
@@ -190,3 +206,45 @@ class AgentOrchestrator:
         if match:
             return match.group(0).upper()
         return None
+
+    def _try_fast_track(
+        self,
+        user_query: str,
+        memory_context: Optional[dict],
+        progress_callback: Optional[Callable],
+        stream_callback: Optional[Callable[[str], None]],
+    ) -> Optional[Dict[str, Any]]:
+        """简单查询快速通道：跳过规划和工具决策，直接流式输出。"""
+        if progress_callback:
+            progress_callback({"type": "status", "stage": "fast_track"})
+
+        agent = QwenMCPAgent(
+            db=self.db,
+            llm_client=self.llm_client,
+            config=AgentConfig(enable_planner=False),
+        )
+        execution_plan = {
+            "intent": "general",
+            "confidence": 1.0,
+            "emotion": "neutral",
+            "objective": "直接回答用户问题",
+            "image_reasoning": False,
+            "tool_sequence": [],
+            "steps": ["直接回答"],
+            "final_answer_focus": ["简洁友好地回复"],
+        }
+        answer = agent._finalize_answer(
+            user_query=user_query,
+            execution_plan=execution_plan,
+            draft_answer="",
+            tool_outputs=[],
+            has_images=False,
+            stream_callback=stream_callback,
+        )
+        if progress_callback:
+            progress_callback({"type": "status", "stage": "complete"})
+        return {
+            "answer": answer,
+            "tool_outputs": [],
+            "intent": "general",
+        }

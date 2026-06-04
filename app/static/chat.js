@@ -524,10 +524,12 @@ async function onSubmit(event) {
         switch (data.type) {
           case "status": {
             const labels = {
+              received: "正在为您处理...",
               classifying: "正在分类意图...",
               planning: "正在规划工具链...",
               finalizing: "正在生成最终回答...",
               executing: "正在执行...",
+              fast_track: "正在生成回答...",
             };
             const label = labels[data.stage] || data.stage;
             setChatStatus(label, "loading");
